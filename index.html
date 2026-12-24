@@ -170,7 +170,7 @@ for(let i=0;i<2;i++){
   const beam=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new V(),new V(0,0,-4)]),new THREE.LineBasicMaterial({color:0xffc533}));
   c.add(beam,new THREE.Mesh(new THREE.BoxGeometry(.05,.05,.12),KINDS.crate.mat));
   c.addEventListener('connected',e=>h.src=e.data);c.addEventListener('disconnected',()=>{h.src=null;h.o=null;h.grip=null});
-  c.addEventListener('selectstart',()=>{aim(h);if(useMenu()||grab(h))return;if(h.src&&h.src.hand)pinch(h)});c.addEventListener('selectend',()=>{h.o=null;if(h.src&&h.src.hand)h.grip=null});
+  c.addEventListener('selectstart',()=>{aim(h);if(ko.has(myId)||useMenu()||grab(h))return;if(h.src&&h.src.hand)pinch(h)});c.addEventListener('selectend',()=>{h.o=null;if(h.src&&h.src.hand)h.grip=null});
 }
 // Bare hands: pinch a building to climb, pinch the floor to teleport (right) or open air for the menu (left).
 function pinch(h){
@@ -183,7 +183,7 @@ function pinch(h){
 function aim(h){h.c.updateWorldMatrix(true,false);ray.ray.origin.setFromMatrixPosition(h.c.matrixWorld);ray.ray.direction.set(0,0,-1).transformDirection(h.c.matrixWorld)}
 let turned=false;
 function controls(h,dt){
-  const g=h.src&&h.src.gamepad;if(!g||h.src.hand)return;const left=h.src.handedness==='left';
+  const g=h.src&&h.src.gamepad;if(!g||h.src.hand||ko.has(myId))return;const left=h.src.handedness==='left';
   const hit=i=>{const now=!!(g.buttons[i]&&g.buttons[i].pressed),was=h.prev[i];h.prev[i]=now;return now&&!was};
   if(!(g.buttons[1]&&g.buttons[1].pressed))h.grip=null;
   if(hit(1)&&!climbStart(h)){aim(h);spawn(names[current],ray.ray.at(.7,new V()),h.c.getWorldQuaternion(new THREE.Quaternion()))}
@@ -241,6 +241,45 @@ mirror.onBeforeRender=(...args)=>{
   [-.28,.28].forEach((x,i)=>{if(!p[i+1])p[i+1]=[new V(x,-.55,0).applyQuaternion(q).add(head).toArray(),p[0][1]]});
   setBot(self,p);reflect(...args);self.forEach(o=>o.visible=false);
 };
+// Fighting. The host decides every hit; each player applies their own shove.
+let ko=new Set(),myId='host',push=new V();const koUntil=new Map(),lastHands=new Map(),stars=new Map();
+const shade=new THREE.Mesh(new THREE.SphereGeometry(.3,16,12),new THREE.MeshBasicMaterial({color:0,side:THREE.BackSide,transparent:true,opacity:.75,depthTest:false}));
+shade.renderOrder=20;shade.visible=false;camera.add(shade);
+function hurt(id,dir){
+  if(id==='host')push.copy(dir);else{const g=guests.get(id);if(g&&g.c.open)g.c.send({t:'shove',d:[dir.x,0,dir.z]})}
+}
+function referee(step){
+  const now=performance.now(),all=[['host',myPose()]];for(const[id,g]of guests)if(g.pose)all.push([id,g.pose]);
+  for(const[id,u]of koUntil)if(now>u+1500)koUntil.delete(id);
+  const down=id=>now<(koUntil.get(id)||0),safe=id=>koUntil.has(id);
+  const heads=all.map(([id,p])=>[id,new V().fromArray(p[0][0])]);
+  for(const[id,p]of all)for(const i of[1,2]){
+    const key=id+i;if(!p[i]){lastHands.delete(key);continue}
+    const at=new V().fromArray(p[i][0]),was=lastHands.get(key);lastHands.set(key,at);
+    if(!was||down(id))continue;
+    const move=at.clone().sub(was),speed=move.length()/step;if(speed<1.3||speed>12)continue;
+    for(const[other,head]of heads){
+      if(other===id)continue;
+      const dir=move.clone().setY(0).normalize().multiplyScalar(Math.min(speed,4));
+      if(at.distanceTo(head)<.23&&speed>2.2&&!safe(other)){koUntil.set(other,now+4000);hurt(other,dir)}
+      else if(Math.hypot(at.x-head.x,at.z-head.z)<.27&&at.y<head.y-.15&&at.y>head.y-.85)hurt(other,dir);
+    }
+  }
+  for(const o of items){const v=o.body.velocity;if(v.length()<4)continue;
+    for(const[id,head]of heads)if(!safe(id)&&head.distanceTo(o.body.position)<.35){koUntil.set(id,now+4000);hurt(id,new V(v.x,0,v.z).multiplyScalar(.4))}}
+  ko=new Set([...koUntil.keys()].filter(down));
+}
+function brawl(dt){
+  const out=ko.has(myId),was=rig.position.clone(),head=camera.getWorldPosition(new V());
+  shade.visible=out;if(out)hands.forEach(h=>{h.o=null;h.grip=null});
+  for(const a of avatars.values()){if(!a[0].visible)continue;
+    const d=head.clone().sub(a[0].position),gap=Math.hypot(d.x,d.z);
+    if(gap<.45&&gap>.001&&Math.abs(d.y)<1.1){rig.position.x+=d.x/gap*(.45-gap);rig.position.z+=d.z/gap*(.45-gap)}}
+  rig.position.addScaledVector(push,dt);push.multiplyScalar(Math.max(0,1-dt*6));
+  if(solid(head.add(rig.position.clone().sub(was)))){rig.position.copy(was);push.set(0,0,0)}
+  for(const[id,a]of avatars){let t=stars.get(id);if(!t){t=tag('\u2605 KO \u2605');stars.set(id,t)}
+    t.visible=ko.has(id)&&a[0].visible;t.position.copy(a[0].position);t.position.y+=.5}
+}
 // Online rooms. The host runs the physics; guests send input and draw the host's snapshots.
 let peer=null,hosting=false,since=0;const guests=new Map(),avatars=new Map();
 const say=t=>{$('net').textContent=t;drawSign(t)};
@@ -265,15 +304,17 @@ function makeBot(id){
   for(const x of[-.11,.11]){part(body,new THREE.CylinderGeometry(.045,.045,.4),dark,x,-.9,0);part(body,new THREE.BoxGeometry(.13,.08,.2),paint,x,-1.12,-.03)}
   const all=[head,...mitts,body];all.forEach(o=>scene.add(o));return all;
 }
-function setBot(a,p){
+function setBot(a,p,down){
   for(let i=0;i<3;i++){const v=p&&p[i];a[i].visible=!!v;if(v){a[i].position.fromArray(v[0]);a[i].quaternion.fromArray(v[1])}}
   a[3].visible=a[0].visible;
   if(a[0].visible){a[3].position.copy(a[0].position);a[3].rotation.y=new THREE.Euler().setFromQuaternion(a[0].quaternion,'YXZ').y}
+  a[3].rotation.x=0;
+  if(down&&a[0].visible){a[0].position.y=Math.max(.2,a[0].position.y-1.3);a[3].position.copy(a[0].position);a[3].rotation.x=Math.PI/2;a[1].visible=a[2].visible=false}
 }
 function avatar(id){let a=avatars.get(id);if(!a){a=makeBot(id);avatars.set(id,a)}return a}
 function drop(id){const n=names3d.get(id);if(n){scene.remove(n);names3d.delete(id)}(avatars.get(id)||[]).forEach(m=>scene.remove(m));avatars.delete(id)}
 function pose(id,p){
-  if(p&&p[0]){let n=names3d.get(id);if(!n){n=tag(String(p[3]||'Player').slice(0,16));names3d.set(id,n)}n.position.fromArray(p[0][0]);n.position.y+=.28}setBot(avatar(id),p)}
+  if(p&&p[0]){let n=names3d.get(id);if(!n){n=tag(String(p[3]||'Player').slice(0,16));names3d.set(id,n)}n.position.fromArray(p[0][0]);n.position.y+=.28}setBot(avatar(id),p,ko.has(id))}
 function myPose(){
   const get=o=>[arr(o.getWorldPosition(new V())),arr(o.getWorldQuaternion(new THREE.Quaternion()))];
   return[get(camera),...hands.slice(1).map(h=>renderer.xr.isPresenting&&h.src?get(h.c):null),myName];
@@ -293,12 +334,14 @@ function netTick(dt){
   since+=dt;if(since<.05)return;since=0;
   if(client)return send({t:'me',pose:myPose(),holds:myHolds()});
   if(!hosting)return;
+  referee(.05);
   const players={host:myPose()};for(const[id,g]of guests)players[id]=g.pose;
-  const snap={t:'snap',low,players,items:items.map(o=>[o.id,o.name,...arr(o.mesh.position),...arr(o.mesh.quaternion)])};
+  const snap={t:'snap',low,ko:[...ko],players,items:items.map(o=>[o.id,o.name,...arr(o.mesh.position),...arr(o.mesh.quaternion)])};
   for(const[id,g]of guests)if(g.c.open)g.c.send({...snap,you:id});
 }
 const targets=new Map();
 function snapshot(m){
+  myId=m.you;ko=new Set(m.ko);
   const seen=new Set();
   for(const[id,n,x,y,z,a,b,c,w]of m.items){
     seen.add(id);
@@ -326,6 +369,7 @@ const count=()=>say('In the lobby: '+(guests.size+1)+' players.');
 function retry(n){
   if(n!==attempt)return;attempt++;
   if(peer)peer.destroy();peer=null;client=null;hosting=false;
+  ko.clear();koUntil.clear();myId='host';
   for(const id of[...avatars.keys()])drop(id);guests.clear();targets.clear();
   say('Reconnecting to the lobby...');setTimeout(lobby,1000+Math.random()*2000);
 }
@@ -349,7 +393,7 @@ function join(n){
   me.on('open',()=>{
     const c=me.connect(LOBBY);
     c.on('open',()=>{clearTimeout(timer);while(items.length)remove(items[0]);targets.clear();hands.forEach(h=>h.o=null);client=c;say('You joined the lobby.')});
-    c.on('data',m=>{if(m.t==='snap'){snapshot(m);say('In the lobby: '+Object.keys(m.players).length+' players.')}});
+    c.on('data',m=>{if(m.t==='shove')push.fromArray(m.d);if(m.t==='snap'){snapshot(m);say('In the lobby: '+Object.keys(m.players).length+' players.')}});
     c.on('close',()=>retry(n));
   });
 }
@@ -392,7 +436,7 @@ renderer.setAnimationLoop(()=>{
   if(!client)world.step(1/90,dt,5);
   if(client)smooth(dt);else for(const o of [...items]){if(o.body.position.y<-5||Math.abs(o.body.position.x)>60||Math.abs(o.body.position.z)>60){remove(o);continue}o.mesh.position.copy(o.body.position);o.mesh.quaternion.copy(o.body.quaternion)}
   $('count').textContent=items.length+' objects. Next VR spawn: '+names[current]+'.';
-  netTick(dt);
+  brawl(dt);netTick(dt);
   renderer.render(scene,camera);
 });
 </script>
