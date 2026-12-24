@@ -257,12 +257,14 @@ function referee(step){
     const key=id+i;if(!p[i]){lastHands.delete(key);continue}
     const at=new V().fromArray(p[i][0]),was=lastHands.get(key);lastHands.set(key,at);
     if(!was||down(id))continue;
-    const move=at.clone().sub(was),speed=move.length()/step;if(speed<1.3||speed>12)continue;
+    const move=at.clone().sub(was),speed=move.length()/step;if(speed<.7||speed>25)continue;
+    const path=new THREE.Line3(was,at),near=q=>path.closestPointToPoint(q,true,new V()); // check the whole swing, not just where it ends
     for(const[other,head]of heads){
       if(other===id)continue;
       const dir=move.clone().setY(0).normalize().multiplyScalar(Math.min(speed,4));
-      if(at.distanceTo(head)<.23&&speed>2.2&&!safe(other)){koUntil.set(other,now+4000);hurt(other,dir)}
-      else if(Math.hypot(at.x-head.x,at.z-head.z)<.27&&at.y<head.y-.15&&at.y>head.y-.85)hurt(other,dir);
+      const n=near(head),c=near(head.clone().setY(head.y-.45));
+      if(n.distanceTo(head)<.32&&speed>1.4&&!safe(other)){koUntil.set(other,now+4000);hurt(other,dir)}
+      else if(Math.hypot(c.x-head.x,c.z-head.z)<.32&&c.y<head.y-.15&&c.y>head.y-.85)hurt(other,dir);
     }
   }
   for(const o of items){const v=o.body.velocity;if(v.length()<4)continue;
