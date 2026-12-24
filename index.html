@@ -1,553 +1,324 @@
 
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KNOCKABOUT — VR Physics Playground</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HOOPS VR</title>
 <style>
 *{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#8bd5ff;font-family:system-ui,Arial;color:#fff}
-canvas{display:block;touch-action:none}
-#hud{position:fixed;inset:0;pointer-events:none}
-#brand{position:absolute;top:18px;left:20px;font-size:22px;font-weight:1000;letter-spacing:3px;text-shadow:0 3px 12px #1238}
-#hint{position:absolute;left:20px;bottom:18px;background:#101c2dcc;padding:10px 14px;border-radius:12px;font-size:12px;line-height:1.55}
-#actions{position:absolute;right:18px;top:18px;display:flex;gap:8px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end;max-width:60vw}
-button{border:1px solid #ffffff55;background:#172535eF;color:white;border-radius:12px;padding:11px 15px;font-weight:800;cursor:pointer;box-shadow:0 5px 15px #10243b44}
-button:hover{background:#2c4358}
-#enter{background:#a8f13c;color:#17210e;border:0}
-#menu{position:fixed;inset:0;display:grid;place-items:center;background:#07142199;backdrop-filter:blur(8px);z-index:5}
-#panel{width:min(440px,calc(100% - 32px));padding:28px;border-radius:24px;background:linear-gradient(150deg,#243a4b,#101c2b);border:1px solid #ffffff33;box-shadow:0 20px 80px #0008;text-align:center}
-#panel h1{font-size:38px;letter-spacing:5px;margin:0 0 5px}
-#panel p{color:#c2d4df;margin:0 0 22px}
-#panel button{width:100%;margin:5px 0;padding:15px;font-size:15px}
-#play{background:#a8f13c;color:#15200c;border:0}
-#room{display:none;margin-top:12px;color:#b9f98b;font-size:13px}
-#room input{width:100%;padding:12px;border-radius:10px;border:1px solid #ffffff55;background:#0b1722;color:white;margin:6px 0}
-#netstatus{font-size:12px;color:#b9f98b;margin-top:8px}
-#close{background:transparent;border-color:#ffffff33}
-#status{position:absolute;right:20px;bottom:18px;font-size:12px;color:#efffff;background:#10283a99;padding:8px 12px;border-radius:10px}
+body{margin:0;overflow:hidden;background:#080b12;font-family:Arial;color:white}
+#menu{position:fixed;inset:0;z-index:5;background:linear-gradient(#080b12dd,#080b12f5),radial-gradient(#30415c,#080b12);display:flex;align-items:center;justify-content:center}
+.panel{width:min(420px,90%);padding:32px;background:#141c2b;border:1px solid #35445c;border-radius:18px;text-align:center}
+h1{font-size:42px;margin:0 0 8px;letter-spacing:3px}
+p{color:#aab6c9}
+input,button{width:100%;padding:14px;margin-top:10px;border-radius:8px;border:1px solid #43516a;background:#202c40;color:white;font-size:15px}
+button{background:#e97826;border:0;font-weight:bold;cursor:pointer}
+button.secondary{background:#29364c}
+#hud{position:fixed;top:15px;left:15px;z-index:2;pointer-events:none}
+#score{font-size:24px;font-weight:bold}
+#status{font-size:13px;color:#aab6c9;margin-top:8px}
+#help{position:fixed;bottom:15px;left:15px;color:white;background:#101722bb;padding:12px;border-radius:8px;font-size:12px;z-index:2}
+#aim{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font-size:22px;pointer-events:none}
+#room{font-size:12px;color:#9eabc0;overflow-wrap:anywhere}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
-<div id="menu"><div id="panel"><h1>KNOCKABOUT</h1><p>VR PHYSICS PLAYGROUND</p><button id="play">ENTER PLAYGROUND</button><button id="vrmenu">ENTER VR</button><button id="roomBtn">ROOM OPTIONS</button><div id="room"><input id="roomCode" maxlength="16" placeholder="Room code (e.g. PARK123)" autocomplete="off"><button id="hostRoom">HOST ROOM</button><button id="joinRoom">JOIN ROOM</button><div id="netstatus">Not connected</div></div><button id="close">CLOSE MENU</button></div></div>
-<div id="hud"><div id="brand">KNOCKABOUT</div><div id="actions"><button id="spawn">SPAWN OBJECT</button><button id="blast">BLAST</button><button id="reset">RESET</button><button id="enter">ENTER VR</button></div><div id="hint">WASD — move · Click + mouse — look<br>Click object — grab · Release — throw<br>1–4 — change object · Space — jump · Esc — menu<br>VR: Left stick — move · Right stick — turn<br>Trigger — grab / throw · Grip — climb</div><div id="status">Physics playground ready</div></div>
-<script type="module">
-import * as THREE from 'three';
-import {XRControllerModelFactory} from 'three/addons/webxr/XRControllerModelFactory.js';
-import {Peer} from 'https://esm.sh/peerjs@1.5.4';
+<div id="menu">
+ <div class="panel">
+  <h1>HOOPS</h1>
+  <p>ONLINE BASKETBALL</p>
+  <input id="nickname" placeholder="Your username" maxlength="16" value="Player">
+  <button onclick="startGame()">PLAY SOLO</button>
+  <input id="roomInput" placeholder="Enter room code to join">
+  <button class="secondary" onclick="hostGame()">CREATE MULTIPLAYER ROOM</button>
+  <button class="secondary" onclick="joinGame()">JOIN ROOM</button>
+  <button class="secondary" onclick="enterVR()">ENTER VR</button>
+  <p id="room"></p>
+  <p style="font-size:11px">Multiplayer requires an internet connection and PeerJS signaling.</p>
+ </div>
+</div>
 
+<div id="hud">
+ <div id="score">HOME 0 — 0 AWAY</div>
+ <div id="status">Not connected</div>
+</div>
+<div id="aim">+</div>
+<div id="help">WASD: Move | Mouse: Look | Click: Shoot<br>Space: Jump | Shift: Sprint<br>VR: Grip to grab, release to throw</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r160/three.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+
+<script>
+let scene,camera,renderer,clock;
+let ball,ballVelocity=new THREE.Vector3();
+let keys={},yaw=0,pitch=0;
+let started=false,vrMode=false;
+let peer,conn,isHost=false;
+let remote=null,remoteMesh=null;
+let score=[0,0],ballHeld=false;
+let lastSend=0,playerName="Player";
+let controllers=[];
 const $=id=>document.getElementById(id);
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
-renderer.setSize(innerWidth,innerHeight);
-renderer.xr.enabled=true;
-renderer.shadowMap.enabled=true;
-renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-renderer.outputColorSpace=THREE.SRGBColorSpace;
-document.body.appendChild(renderer.domElement);
 
-const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x8bd5ff);
-scene.fog=new THREE.Fog(0x8bd5ff,45,105);
-const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.05,150);
-const rig=new THREE.Group();
-rig.add(camera);
-scene.add(rig);
-rig.position.set(0,0,9);
-camera.position.set(0,1.65,0);
-
-scene.add(new THREE.HemisphereLight(0xe9f8ff,0x71845b,2.1));
-const sun=new THREE.DirectionalLight(0xfff0d3,2.3);
-sun.position.set(-12,22,10);
-sun.castShadow=true;
-sun.shadow.mapSize.set(2048,2048);
-sun.shadow.camera.left=-35;
-sun.shadow.camera.right=35;
-sun.shadow.camera.top=35;
-sun.shadow.camera.bottom=-35;
-scene.add(sun);
-
-const mat=(c,r=.8)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
-const materials={
-grass:mat(0x65b95c),concrete:mat(0x8c969d),dark:mat(0x344454),
-wood:mat(0xb77b45),orange:mat(0xf07832),yellow:mat(0xffd33d),
-blue:mat(0x3a9ed8),red:mat(0xe45d50),white:mat(0xf1f3ed),
-green:mat(0x83c94b)
-};
-
-function box(w,h,d,x,y,z,m,shadow=true){
-const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);
-o.position.set(x,y,z);
-o.castShadow=shadow;
-o.receiveShadow=true;
-scene.add(o);
-return o;
+function makeMat(color,roughness=.8){
+ return new THREE.MeshStandardMaterial({color,roughness});
 }
-
-box(100,.5,100,0,-.35,0,materials.grass);
-for(let i=-8;i<=8;i++){
-box(1.2,.04,34,i*2,.02,-2,mat(i%2?0x8b969c:0xa5adb0),false);
+function cube(name,x,y,z,sx,sy,sz,mat){
+ const o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat);
+ o.name=name;o.position.set(x,y,z);scene.add(o);return o;
 }
+function buildCourt(){
+ scene.background=new THREE.Color(0x111a28);
+ scene.fog=new THREE.Fog(0x111a28,35,90);
+ scene.add(new THREE.HemisphereLight(0xffffff,0x39404d,2));
+ const light=new THREE.DirectionalLight(0xffffff,2.5);
+ light.position.set(-8,15,5);scene.add(light);
 
-box(18,.5,15,0,.1,-5,materials.concrete);
-for(let x=-8;x<=8;x+=2){
-box(.035,.015,14,x,.36,-5,mat(0x697780),false);
+ const floorMat=makeMat(0x986238);
+ cube("floor",0,-.15,0,16,.3,30,floorMat);
+
+ const lineMat=makeMat(0xffffff);
+ function line(x,z,sx,sz){
+  cube("court line",x,.012,z,sx,.025,sz,lineMat);
+ }
+ line(0,0,16,.07);
+ line(0,-14.8,16,.08);
+ line(0,14.8,16,.08);
+ line(-7.95,0,.08,30);
+ line(7.95,0,.08,30);
+
+ const circle=new THREE.Mesh(new THREE.TorusGeometry(1.8,.035,8,64),lineMat);
+ circle.rotation.x=Math.PI/2;circle.position.y=.025;scene.add(circle);
+
+ buildHoop(0,-13.3,1);
+ buildHoop(0,13.3,-1);
+
+ // Arena walls
+ const wall=makeMat(0x26364a);
+ cube("back wall",0,4,-15.2,16,8,.3,wall);
+ cube("back wall",0,4,15.2,16,8,.3,wall);
+ cube("side wall",-8.2,4,0,.3,8,30,wall);
+ cube("side wall",8.2,4,0,.3,8,30,wall);
 }
-
-const climbables=[];
-function platform(w,h,d,x,y,z,m){
-const o=box(w,h,d,x,y,z,m);
-climbables.push({
-min:new THREE.Vector3(x-w/2,y-h/2,z-d/2),
-max:new THREE.Vector3(x+w/2,y+h/2,z+d/2),
-top:y+h/2
+function buildHoop(x,z,direction){
+ const metal=makeMat(0x343b46,.35);
+ const orange=makeMat(0xff7024,.4);
+ const glass=new THREE.MeshStandardMaterial({color:0xb8d9e8,transparent:true,opacity:.45});
+ cube("pole",x,1.7,z-direction*.8,.15,3.4,.15,metal);
+ cube("backboard",x,3.6,z-direction*.2,1.9,1.1,.12,glass);
+ const rim=new THREE.Mesh(new THREE.TorusGeometry(.46,.035,12,48),orange);
+ rim.rotation.x=Math.PI/2;
+ rim.position.set(x,3.05,z+direction*.5);scene.add(rim);
+ const net=new THREE.Mesh(new THREE.CylinderGeometry(.34,.48,.55,24,1,true),new THREE.MeshBasicMaterial({color:0xffffff,wireframe:true}));
+ net.position.set(x,2.77,z+direction*.5);scene.add(net);
+}
+function createBall(){
+ const mat=new THREE.MeshStandardMaterial({color:0xe87524,roughness:.65});
+ ball=new THREE.Mesh(new THREE.SphereGeometry(.24,24,18),mat);
+ ball.position.set(0,1.5,-1);scene.add(ball);
+ const seams=new THREE.Mesh(new THREE.SphereGeometry(.243,16,12),new THREE.MeshBasicMaterial({color:0x25180f,wireframe:true,transparent:true,opacity:.35}));
+ ball.add(seams);
+}
+function createRemote(){
+ remoteMesh=new THREE.Group();
+ const body=new THREE.Mesh(new THREE.CapsuleGeometry(.28,.8,4,8),makeMat(0x36a8ed));
+ body.position.y=1;remoteMesh.add(body);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.2,16,12),makeMat(0xf1c8a4));
+ head.position.y=1.8;remoteMesh.add(head);
+ scene.add(remoteMesh);
+}
+function init(){
+ if(started)return;
+ started=true;
+ scene=new THREE.Scene();
+ camera=new THREE.PerspectiveCamera(80,innerWidth/innerHeight,.05,150);
+ camera.position.set(0,1.7,7);
+ clock=new THREE.Clock();
+ renderer=new THREE.WebGLRenderer({antialias:true});
+ renderer.setSize(innerWidth,innerHeight);
+ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+ renderer.xr.enabled=true;
+ renderer.shadowMap.enabled=true;
+ document.body.appendChild(renderer.domElement);
+ buildCourt();createBall();createRemote();
+ remoteMesh.visible=false;
+ addEventListener("resize",()=>{
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+ });
+ renderer.setAnimationLoop(animate);
+}
+function startGame(){
+ init();
+ playerName=$("nickname").value||"Player";
+ $("menu").style.display="none";
+ $("status").textContent="Playing solo";
+}
+function hostGame(){
+ startGame();
+ isHost=true;
+ peer=new Peer();
+ peer.on("open",id=>{
+  $("room").textContent="ROOM CODE: "+id;
+  $("status").textContent="Waiting for another player...";
+ });
+ peer.on("connection",c=>{
+  if(conn){c.close();return;}
+  setupConnection(c);
+ });
+ peer.on("error",e=>$("status").textContent="Network error: "+e.type);
+}
+function joinGame(){
+ const id=$("roomInput").value.trim();
+ if(!id){alert("Enter a room code");return;}
+ startGame();
+ isHost=false;
+ peer=new Peer();
+ peer.on("open",()=>{
+  conn=peer.connect(id);
+  setupConnection(conn);
+ });
+ peer.on("error",e=>$("status").textContent="Could not connect: "+e.type);
+}
+function setupConnection(c){
+ conn=c;
+ c.on("open",()=>{
+  $("status").textContent="MULTIPLAYER CONNECTED";
+  remoteMesh.visible=true;
+  c.send({type:"hello",name:playerName});
+ });
+ c.on("data",data=>{
+  if(data.type==="pose"){
+   remote=data;
+   remoteMesh.visible=true;
+  }
+  if(data.type==="ball"){
+   if(!isHost){
+    ball.position.set(data.x,data.y,data.z);
+    ballVelocity.set(data.vx,data.vy,data.vz);
+   }
+  }
+  if(data.type==="score"){
+   score=data.score;
+   updateScore();
+  }
+ });
+ c.on("close",()=>{
+  $("status").textContent="Opponent disconnected";
+  remoteMesh.visible=false;
+ });
+}
+function updateScore(){
+ $("score").textContent="HOME "+score[0]+" — "+score[1]+" AWAY";
+}
+function send(data){
+ if(conn&&conn.open)conn.send(data);
+}
+function animate(){
+ const dt=Math.min(clock.getDelta(),.04);
+ if(!vrMode)desktopMove(dt);
+ physics(dt);
+ if(conn&&conn.open&&Date.now()-lastSend>40){
+  lastSend=Date.now();
+  send({type:"pose",x:camera.position.x,y:camera.position.y,z:camera.position.z,yaw,pitch,name:playerName});
+  if(isHost)send({type:"ball",x:ball.position.x,y:ball.position.y,z:ball.position.z,vx:ballVelocity.x,vy:ballVelocity.y,vz:ballVelocity.z});
+ }
+ if(remote&&remoteMesh){
+  remoteMesh.position.set(remote.x,0,remote.z);
+  remoteMesh.rotation.y=remote.yaw;
+ }
+ renderer.render(scene,camera);
+}
+function desktopMove(dt){
+ let speed=keys.Shift?8:4.5;
+ let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+ let right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+ if(keys.w)camera.position.addScaledVector(forward,speed*dt);
+ if(keys.s)camera.position.addScaledVector(forward,-speed*dt);
+ if(keys.a)camera.position.addScaledVector(right,-speed*dt);
+ if(keys.d)camera.position.addScaledVector(right,speed*dt);
+ camera.position.x=THREE.MathUtils.clamp(camera.position.x,-7.4,7.4);
+ camera.position.z=THREE.MathUtils.clamp(camera.position.z,-14,14);
+ camera.position.y=1.7+(keys.Space?.25:0);
+ camera.rotation.order="YXZ";
+ camera.rotation.set(pitch,yaw,0);
+}
+function physics(dt){
+ if(ballHeld)return;
+ if(isHost||!conn){
+  ballVelocity.y-=9.8*dt;
+  ball.position.addScaledVector(ballVelocity,dt);
+  if(ball.position.y<.24){
+   ball.position.y=.24;
+   ballVelocity.y=Math.abs(ballVelocity.y)*.68;
+   ballVelocity.x*=.91;ballVelocity.z*=.91;
+   if(ballVelocity.y<.5)ballVelocity.y=0;
+  }
+  // Simple court boundaries
+  if(Math.abs(ball.position.x)>7.7)ballVelocity.x*=-.7;
+  if(Math.abs(ball.position.z)>14.7)ballVelocity.z*=-.7;
+  ball.rotation.x+=ballVelocity.z*dt*2;
+  ball.rotation.z-=ballVelocity.x*dt*2;
+  checkScore();
+ }
+}
+let lastScored=0;
+function checkScore(){
+ if(Date.now()-lastScored<1500)return;
+ // Ball passes through either hoop area, moving downward.
+ const near=Math.abs(ball.position.x)<.42;
+ const hoopA=Math.abs(ball.position.z-13.8)<.25;
+ const hoopB=Math.abs(ball.position.z+13.8)<.25;
+ if(near&&ball.position.y<3.1&&ball.position.y>2.4&&(hoopA||hoopB)){
+  lastScored=Date.now();
+  score[0]++;
+  updateScore();
+  if(isHost)send({type:"score",score});
+  ball.position.set(0,1.5,0);
+  ballVelocity.set(0,0,0);
+ }
+}
+function shoot(){
+ if(!started||vrMode)return;
+ const direction=new THREE.Vector3();
+ camera.getWorldDirection(direction);
+ ball.position.copy(camera.position).addScaledVector(direction,.8);
+ ballVelocity.copy(direction.multiplyScalar(10));
+ ballVelocity.y+=2;
+ ballHeld=false;
+}
+document.addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true;if(e.code==="Space")keys.Space=true;});
+document.addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false;if(e.code==="Space")keys.Space=false;});
+document.addEventListener("mousemove",e=>{
+ if(document.pointerLockElement===document.body&&!vrMode){
+  yaw-=e.movementX*.002;
+  pitch-=e.movementY*.002;
+  pitch=THREE.MathUtils.clamp(pitch,-1.4,1.4);
+ }
 });
-return o;
-}
-
-platform(5,3,4,-9,1.5,-5,materials.orange);
-platform(5,5,4,9,2.5,-7,materials.blue);
-platform(4,2,4,-15,1,-12,materials.red);
-platform(5,4,4,15,2,-15,materials.green);
-
-box(5,.25,4,-9,3.15,-5,materials.dark);
-box(5,.25,4,9,5.15,-7,materials.dark);
-box(5,.25,4,15,4.15,-15,materials.dark);
-
-function beam(a,b,r,m){
-const d=new THREE.Vector3(...b).sub(new THREE.Vector3(...a));
-const o=box(r,d.length(),r,(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,m);
-o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());
-return o;
-}
-
-for(const x of[-9,9,15]){
-for(let y=.3;y<4.5;y+=.55){
-box(.12,.08,.12,x-2.58,y,-5,materials.yellow,false);
-}
-beam([x-2.58,0,-5],[x-2.58,4,-5],.13,materials.yellow);
-}
-
-for(const x of[-5,5]){
-const ramp=box(3,.35,7,x,.8,-1,materials.orange);
-ramp.rotation.x=-.25;
-}
-
-for(let i=0;i<5;i++){
-const p=box(1.1,.18,.18,-2+i,-.0,-13,materials.yellow);
-p.position.y=.6+(i%2)*.45;
-}
-
-function tree(x,z,s=1){
-const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.22*s,.3*s,1.7*s,8),materials.wood);
-trunk.position.set(x,.85*s,z);
-trunk.castShadow=true;
-scene.add(trunk);
-for(let j=0;j<3;j++){
-const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(1.05*s-j*.12,1),mat([0x55ad58,0x6fc766,0x83d16c][j]));
-crown.position.set(x+(j-1)*.35*s,1.9*s+j*.25*s,z);
-crown.castShadow=true;
-scene.add(crown);
-}
-}
-for(const p of[[-22,-5],[-22,8],[22,-4],[23,8],[-17,-22],[18,-23]])tree(...p,.9);
-
-function cloud(x,y,z,s){
-for(const [a,b,c,r] of [[0,0,0,.9],[.8,.1,0,.72],[-.8,0,0,.7],[.2,.45,0,.7]]){
-const o=new THREE.Mesh(new THREE.SphereGeometry(r*s,16,12),new THREE.MeshBasicMaterial({color:0xffffff}));
-o.position.set(x+a*s,y+b*s,z+c*s);
-o.scale.y=.72;
-scene.add(o);
-}
-}
-for(const p of[[-18,13,-20,2],[0,15,-30,2.3],[18,12,-24,2],[-25,10,5,1.6],[26,14,4,1.8]])cloud(...p);
-
-const objects=[];
-let selectedType=0;
-const types=[
-{name:'CRATE',shape:'box',size:[.65,.65,.65],color:0xffc43d,mass:1.8},
-{name:'BALL',shape:'sphere',r:.34,color:0xe85d50,mass:1},
-{name:'PLANK',shape:'box',size:[1.8,.16,.42],color:0x38a9a1,mass:1.4},
-{name:'BARREL',shape:'cylinder',r:.38,h:.9,color:0xf07832,mass:2}
-];
-
-function spawn(type=selectedType,pos){
-const t=types[type];
-const p=pos||camera.getWorldPosition(new THREE.Vector3()).add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(2));
-p.y=Math.max(.6,p.y);
-let mesh;
-if(t.shape==='sphere')mesh=new THREE.Mesh(new THREE.SphereGeometry(t.r,24,18),mat(t.color,.45));
-else if(t.shape==='cylinder')mesh=new THREE.Mesh(new THREE.CylinderGeometry(t.r*.85,t.r,t.h,16),mat(t.color,.55));
-else mesh=new THREE.Mesh(new THREE.BoxGeometry(...t.size),mat(t.color,.55));
-mesh.position.copy(p);
-mesh.castShadow=true;
-mesh.receiveShadow=true;
-scene.add(mesh);
-const o={mesh,vel:new THREE.Vector3(),ang:new THREE.Vector3(),mass:t.mass,r:t.r||Math.max(...t.size)/2,kind:t.shape,held:false};
-objects.push(o);
-if(objects.length>100)scene.remove(objects.shift().mesh);
-$('status').textContent=t.name+' spawned';
-return o;
-}
-
-function reset(){
-for(const o of objects)scene.remove(o.mesh);
-objects.length=0;
-for(let y=0;y<4;y++)for(let x=0;x<4-y;x++)spawn(0,new THREE.Vector3((x-(3-y)/2)*.72,.6+y*.68,-4));
-spawn(1,new THREE.Vector3(-2,1,-2));
-spawn(2,new THREE.Vector3(2,1,-2));
-$('status').textContent='Sandbox reset';
-}
-
-function blast(){
-const c=camera.getWorldPosition(new THREE.Vector3()).add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(2));
-for(const o of objects){
-const d=o.mesh.position.clone().sub(c),l=Math.max(.5,d.length());
-if(l<9){d.normalize().multiplyScalar(13/l);d.y+=3;o.vel.add(d);}
-}
-$('status').textContent='Physics blast!';
-}
-
-let held=null,holdDist=2,prevHand=null;
-const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();
-function rayFromMouse(e){
-mouse.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);
-ray.setFromCamera(mouse,camera);
-}
-
-renderer.domElement.addEventListener('pointerdown',e=>{
-if(renderer.xr.isPresenting)return;
-if(document.pointerLockElement!==renderer.domElement){
-renderer.domElement.requestPointerLock?.();
-}
-rayFromMouse(e);
-const hits=ray.intersectObjects(objects.map(o=>o.mesh));
-if(hits.length){
-held=objects.find(o=>o.mesh===hits[0].object);
-held.held=true;
-holdDist=hits[0].distance;
-prevHand=held.mesh.position.clone();
-}
+document.addEventListener("click",e=>{
+ if(!started||e.target.tagName==="BUTTON"||e.target.tagName==="INPUT")return;
+ if(!vrMode){
+  if(document.pointerLockElement!==document.body)document.body.requestPointerLock();
+  else shoot();
+ }
 });
-
-let look=null;
-document.addEventListener('mousemove',e=>{
-if(document.pointerLockElement===renderer.domElement&&!renderer.xr.isPresenting){
-yaw-=e.movementX*.0025;
-pitch=Math.max(-1.2,Math.min(1.2,pitch-e.movementY*.0025));
-}
-});
-
-function release(){
-if(held){
-held.held=false;
-if(prevHand){
-const d=held.mesh.position.clone().sub(prevHand);
-held.vel.copy(d.multiplyScalar(12)).clampLength(0,16);
-}
-held=null;
-prevHand=null;
-}
-look=null;
-}
-addEventListener('pointerup',release);
-addEventListener('pointercancel',release);
-
-renderer.domElement.addEventListener('wheel',e=>{
-if(held)holdDist=Math.max(.6,Math.min(7,holdDist-e.deltaY*.004));
-});
-
-let yaw=0,pitch=0,vy=0,onGround=true;
-const keys={};
-addEventListener('keydown',e=>{
-keys[e.key.toLowerCase()]=true;
-if(e.key===' '&&onGround){vy=6;onGround=false;}
-if('1234'.includes(e.key))selectedType=Number(e.key)-1;
-if(e.key==='Escape')openMenu();
-});
-addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-
-function openMenu(){$('menu').style.display='grid';}
-function closeMenu(){$('menu').style.display='none';}
-$('play').onclick=()=>{closeMenu();reset();};
-$('close').onclick=closeMenu;
-$('roomBtn').onclick=()=>$('room').style.display=$('room').style.display==='block'?'none':'block';
-$('spawn').onclick=()=>spawn();
-$('blast').onclick=blast;
-$('reset').onclick=reset;
-
-const controllers=[];
-const modelFactory=new XRControllerModelFactory();
-
-for(let i=0;i<2;i++){
-const c=renderer.xr.getController(i);
-rig.add(c);
-const grip=renderer.xr.getControllerGrip(i);
-grip.add(modelFactory.createControllerModel(grip));
-rig.add(grip);
-const h={c,grip,held:null,gripStart:null,prev:new THREE.Vector3()};
-controllers.push(h);
-
-c.addEventListener('selectstart',()=>{
-const o=raycastController(h);
-if(o){h.held=o;o.held=true;}
-});
-c.addEventListener('selectend',()=>{
-if(h.held){
-h.held.held=false;
-h.held.vel.copy(h.held.mesh.position.clone().sub(h.prev).multiplyScalar(12).clampLength(0,16));
-h.held=null;
-}
-});
-c.addEventListener('squeezestart',()=>{
-const p=new THREE.Vector3().setFromMatrixPosition(c.matrixWorld);
-const b=climbables.find(b=>p.x>=b.min.x-.5&&p.x<=b.max.x+.5&&p.y>=b.min.y-.5&&p.y<=b.max.y+.5&&p.z>=b.min.z-.5&&p.z<=b.max.z+.5);
-if(b)h.gripStart=p;
-});
-c.addEventListener('squeezeend',()=>h.gripStart=null);
-}
-
-function raycastController(h){
-h.c.updateMatrixWorld(true);
-ray.ray.origin.setFromMatrixPosition(h.c.matrixWorld);
-ray.ray.direction.set(0,0,-1).transformDirection(h.c.matrixWorld);
-const hit=ray.intersectObjects(objects.map(o=>o.mesh))[0];
-return hit?objects.find(o=>o.mesh===hit.object):null;
-}
-
-$('enter').onclick=enterVR;
-$('vrmenu').onclick=enterVR;
-
 async function enterVR(){
-if(!navigator.xr){
-$('status').textContent='WebXR unavailable. Open this page in Meta Quest Browser over HTTPS.';
-return;
+ init();
+ playerName=$("nickname").value||"Player";
+ $("menu").style.display="none";
+ vrMode=true;
+ if(!navigator.xr){alert("WebXR is not available in this browser.");return;}
+ try{
+  const supported=await navigator.xr.isSessionSupported("immersive-vr");
+  if(!supported){alert("Immersive VR is not supported. Open this page in Meta Quest Browser over HTTPS.");return;}
+  const session=await navigator.xr.requestSession("immersive-vr",{optionalFeatures:["local-floor","bounded-floor"]});
+  renderer.xr.setSession(session);
+  session.addEventListener("end",()=>{vrMode=false;});
+ }catch(e){alert("VR could not start: "+e.message);}
 }
-try{
-const ok=await navigator.xr.isSessionSupported('immersive-vr');
-if(!ok)throw Error('No immersive VR session detected');
-const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});
-await renderer.xr.setSession(s);
-closeMenu();
-$('status').textContent='VR connected';
-}catch(e){
-$('status').textContent='VR unavailable: '+e.message;
-}
-}
-
-let peer=null,isHost=false,roomKey='',hostConn=null;
-const peers=new Map(),remotePlayers=new Map();
-const playerMat=mat(0x9be84a,.6);
-
-function makeRemote(id){
-const g=new THREE.Group();
-const body=new THREE.Mesh(new THREE.CapsuleGeometry(.28,.75,4,8),playerMat);
-body.position.y=.9;
-g.add(body);
-const head=new THREE.Mesh(new THREE.SphereGeometry(.2,12,10),mat(0xf0c69b));
-head.position.y=1.52;
-g.add(head);
-scene.add(g);
-remotePlayers.set(id,g);
-return g;
-}
-
-function applyRemote(id,d){
-if(!d||!Array.isArray(d.p))return;
-const g=remotePlayers.get(id)||makeRemote(id);
-g.position.set(Number(d.p[0])||0,Number(d.p[1])||0,Number(d.p[2])||0);
-g.rotation.y=Number(d.y)||0;
-}
-
-function handlePacket(id,data){
-if(data.type==='state'){
-const playerId=data.id||id;
-applyRemote(playerId,data);
-if(isHost){
-for(const [pid,c] of peers)if(pid!==id&&c.open)c.send({...data,id});
-}
-}else if(data.type==='bye'){
-const g=remotePlayers.get(id);
-if(g){scene.remove(g);remotePlayers.delete(id);}
-}
-}
-
-function addConnection(conn){
-peers.set(conn.peer,conn);
-conn.on('data',d=>handlePacket(conn.peer,d));
-conn.on('close',()=>{
-peers.delete(conn.peer);
-const g=remotePlayers.get(conn.peer);
-if(g){scene.remove(g);remotePlayers.delete(conn.peer);}
-});
-conn.on('error',e=>$('netstatus').textContent='Connection error: '+e.message);
-}
-
-async function hostOnline(){
-const code=$('roomCode').value.trim().toUpperCase();
-if(!/^[A-Z0-9-]{3,16}$/.test(code)){
-$('netstatus').textContent='Use 3–16 letters or numbers.';
-return;
-}
-try{
-if(peer)peer.destroy();
-isHost=true;
-roomKey=code;
-peer=new Peer('knockabout-'+code.toLowerCase());
-peer.on('open',id=>{
-$('netstatus').textContent='Hosting '+code+' — share this code';
-$('status').textContent='Online room hosted';
-});
-peer.on('connection',addConnection);
-peer.on('error',e=>$('netstatus').textContent='Host error: '+e.type+' (try another room code)');
-}catch(e){
-$('netstatus').textContent='Could not host: '+e.message;
-}
-}
-
-async function joinOnline(){
-const code=$('roomCode').value.trim().toUpperCase();
-if(!/^[A-Z0-9-]{3,16}$/.test(code)){
-$('netstatus').textContent='Enter the host room code.';
-return;
-}
-try{
-if(peer)peer.destroy();
-isHost=false;
-roomKey=code;
-peer=new Peer();
-peer.on('open',()=>{
-hostConn=peer.connect('knockabout-'+code.toLowerCase(),{reliable:true});
-hostConn.on('open',()=>{
-$('netstatus').textContent='Connected to '+code;
-$('status').textContent='Online multiplayer connected';
-addConnection(hostConn);
-});
-hostConn.on('error',e=>$('netstatus').textContent='Join error: '+e.message);
-});
-peer.on('error',e=>$('netstatus').textContent='Network error: '+e.type+' — check code and internet');
-}catch(e){
-$('netstatus').textContent='Could not join: '+e.message;
-}
-}
-
-$('hostRoom').onclick=hostOnline;
-$('joinRoom').onclick=joinOnline;
-
-let networkClock=0;
-function networkUpdate(dt){
-networkClock+=dt;
-if(networkClock<.05)return;
-networkClock=0;
-if(!peer||!peer.open)return;
-const state={type:'state',p:[rig.position.x,rig.position.y,rig.position.z],y:yaw};
-if(isHost){
-for(const [id,c] of peers)if(c.open)c.send({...state,id:'host'});
-}else if(hostConn&&hostConn.open)hostConn.send(state);
-}
-
-const clock=new THREE.Clock();
-
-function update(dt){
-const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
-const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
-
-if(!renderer.xr.isPresenting){
-const speed=keys.shift?8:5;
-if(keys.w)rig.position.addScaledVector(forward,speed*dt);
-if(keys.s)rig.position.addScaledVector(forward,-speed*dt);
-if(keys.a)rig.position.addScaledVector(right,-speed*dt);
-if(keys.d)rig.position.addScaledVector(right,speed*dt);
-camera.rotation.set(pitch,yaw,0,'YXZ');
-vy-=16*dt;
-rig.position.y+=vy*dt;
-if(rig.position.y<0){rig.position.y=0;vy=0;onGround=true;}
-}else{
-const session=renderer.xr.getSession();
-if(session){
-for(const src of session.inputSources){
-const gp=src.gamepad;
-if(!gp)continue;
-const ax=gp.axes||[];
-if(src.handedness==='left'){
-const sx=ax.length>=4?ax[2]:ax[0],sz=ax.length>=4?ax[3]:ax[1];
-if(Math.abs(sx)>.12)rig.position.addScaledVector(right,sx*5*dt);
-if(Math.abs(sz)>.12)rig.position.addScaledVector(forward,-sz*5*dt);
-}else{
-const tx=ax.length>=4?ax[2]:ax[0];
-if(Math.abs(tx)>.15)yaw-=tx*2.2*dt;
-}
-}
-}
-}
-
-networkUpdate(dt);
-
-for(const h of controllers){
-h.c.updateMatrixWorld(true);
-if(h.held){
-raycastController(h);
-ray.ray.at(2,new THREE.Vector3());
-const p=new THREE.Vector3().setFromMatrixPosition(h.c.matrixWorld).add(new THREE.Vector3(0,0,-2).applyQuaternion(h.c.getWorldQuaternion(new THREE.Quaternion())));
-h.prev.copy(h.held.mesh.position);
-h.held.mesh.position.lerp(p,.8);
-h.held.vel.set(0,0,0);
-}
-if(h.gripStart){
-const p=new THREE.Vector3().setFromMatrixPosition(h.c.matrixWorld),delta=h.gripStart.clone().sub(p);
-rig.position.add(delta);
-h.gripStart.copy(p);
-}
-}
-
-const head=camera.getWorldPosition(new THREE.Vector3());
-if(held){
-const p=head.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(holdDist));
-prevHand.copy(held.mesh.position);
-held.mesh.position.lerp(p,.7);
-held.vel.set(0,0,0);
-}
-
-for(const o of objects){
-if(o.held)continue;
-o.vel.y-=9.8*dt;
-o.mesh.position.addScaledVector(o.vel,dt);
-o.vel.multiplyScalar(Math.pow(.992,dt*60));
-o.mesh.rotation.x+=o.ang.x*dt;
-o.mesh.rotation.y+=o.ang.y*dt;
-
-if(o.mesh.position.y<o.r){
-o.mesh.position.y=o.r;
-if(o.vel.y<0)o.vel.y*=-.38;
-o.vel.x*=.88;
-o.vel.z*=.88;
-}
-if(o.mesh.position.y>30)o.vel.y=-2;
-
-for(const b of climbables){
-if(o.mesh.position.x>b.min.x-o.r&&o.mesh.position.x<b.max.x+o.r&&o.mesh.position.z>b.min.z-o.r&&o.mesh.position.z<b.max.z+o.r&&o.mesh.position.y-o.r<b.max.y&&o.mesh.position.y>b.max.y){
-o.mesh.position.y=b.max.y+o.r;
-if(o.vel.y<0)o.vel.y*=-.25;
-}
-}
-}
-}
-
-renderer.setAnimationLoop(()=>{
-const dt=Math.min(clock.getDelta(),.033);
-update(dt);
-renderer.render(scene,camera);
-});
-
-addEventListener('resize',()=>{
-camera.aspect=innerWidth/innerHeight;
-camera.updateProjectionMatrix();
-renderer.setSize(innerWidth,innerHeight);
-});
-
-reset();
 </script>
 </body>
 </html>
