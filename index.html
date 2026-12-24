@@ -37,11 +37,12 @@ button:disabled{opacity:.6;cursor:default}
 <button data-s="crate">Crate (1)</button><button data-s="ball">Ball (2)</button><button data-s="domino">Domino (3)</button><button data-s="plank">Plank (4)</button>
 <button id="boom">Blast (E)</button><button id="grav">Low gravity (G)</button><button id="reset">Reset (R)</button>
 </div>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.6.2/cannon.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script type="module">
 import * as THREE from 'three';
+import { Reflector } from 'three/addons/objects/Reflector.js';
 const $=id=>document.getElementById(id), V=THREE.Vector3;
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
@@ -229,22 +230,50 @@ function tag(text){
   x.fillStyle='#14222d';x.fillRect(0,0,256,64);x.fillStyle='#fff';x.font='bold 32px sans-serif';x.textAlign='center';x.fillText(text,128,43);
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c)}));sp.scale.set(.4,.1,1);scene.add(sp);return sp;
 }
+// Lobby mirror. Your own bot is shown only in the reflection.
+const mirror=new Reflector(new THREE.PlaneGeometry(3,2),{textureWidth:768,textureHeight:512,color:0xcccccc});
+mirror.position.set(0,1.2,12.38);mirror.rotation.y=Math.PI;scene.add(mirror);
+let self=null;
+const reflect=mirror.onBeforeRender;
+mirror.onBeforeRender=(...args)=>{
+  self??=makeBot(myName);
+  const p=myPose(),head=new V().fromArray(p[0][0]),q=new THREE.Quaternion().fromArray(p[0][1]);
+  [-.28,.28].forEach((x,i)=>{if(!p[i+1])p[i+1]=[new V(x,-.55,0).applyQuaternion(q).add(head).toArray(),p[0][1]]});
+  setBot(self,p);reflect(...args);self.forEach(o=>o.visible=false);
+};
 // Online rooms. The host runs the physics; guests send input and draw the host's snapshots.
 let peer=null,hosting=false,since=0;const guests=new Map(),avatars=new Map();
 const say=t=>{$('net').textContent=t;drawSign(t)};
 const send=m=>{if(client&&client.open)client.send(m)};
 const arr=v=>v.toArray().map(n=>+n.toFixed(3));
 const names3d=new Map(),headGeo=new THREE.BoxGeometry(.25,.22,.22),handGeo=new THREE.BoxGeometry(.08,.08,.14),eyeGeo=new THREE.BoxGeometry(.04,.04,.02),eyeMat=new THREE.MeshBasicMaterial({color:0x14222d});
-function avatar(id){
-  let a=avatars.get(id);if(a)return a;
-  const mat=new THREE.MeshStandardMaterial({color:new THREE.Color().setHSL([...id].reduce((n,c)=>n*31+c.charCodeAt(0)>>>0,7)%360/360,.7,.55)});
-  a=[headGeo,handGeo,handGeo].map(g=>{const m=new THREE.Mesh(g,mat);scene.add(m);return m});
-  for(const x of[-.06,.06]){const e=new THREE.Mesh(eyeGeo,eyeMat);e.position.set(x,.02,-.115);a[0].add(e)}
-  avatars.set(id,a);return a;
+// Original "kettle bot" avatar: [head, left mitt, right mitt, body]
+function makeBot(id){
+  const hue=[...id].reduce((n,c)=>n*31+c.charCodeAt(0)>>>0,7)%360/360;
+  const paint=new THREE.MeshStandardMaterial({color:new THREE.Color().setHSL(hue,.55,.6),roughness:.4}),
+    dark=new THREE.MeshStandardMaterial({color:0x14222d}),glow=new THREE.MeshBasicMaterial({color:0x8ff5ff});
+  const part=(parent,geo,mat,x=0,y=0,z=0)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m};
+  const head=new THREE.Group(),body=new THREE.Group(),mitts=[new THREE.Group(),new THREE.Group()];
+  part(head,new THREE.SphereGeometry(.17,20,14),paint).scale.y=.8;
+  part(head,new THREE.BoxGeometry(.24,.08,.04),dark,0,.01,-.15);
+  part(head,new THREE.BoxGeometry(.15,.02,.01),glow,0,.01,-.175);
+  part(head,new THREE.CylinderGeometry(.008,.008,.12),dark,0,.18,0);
+  part(head,new THREE.SphereGeometry(.03),glow,0,.25,0);
+  for(const m of mitts){part(m,new THREE.SphereGeometry(.065,14,10),paint);part(m,new THREE.TorusGeometry(.04,.012,8,16),dark,0,0,.06)}
+  part(body,new THREE.CylinderGeometry(.13,.21,.45,18),paint,0,-.47,0);
+  part(body,new THREE.BoxGeometry(.22,.26,.1),dark,0,-.42,.19);
+  for(const x of[-.11,.11]){part(body,new THREE.CylinderGeometry(.045,.045,.4),dark,x,-.9,0);part(body,new THREE.BoxGeometry(.13,.08,.2),paint,x,-1.12,-.03)}
+  const all=[head,...mitts,body];all.forEach(o=>scene.add(o));return all;
 }
+function setBot(a,p){
+  for(let i=0;i<3;i++){const v=p&&p[i];a[i].visible=!!v;if(v){a[i].position.fromArray(v[0]);a[i].quaternion.fromArray(v[1])}}
+  a[3].visible=a[0].visible;
+  if(a[0].visible){a[3].position.copy(a[0].position);a[3].rotation.y=new THREE.Euler().setFromQuaternion(a[0].quaternion,'YXZ').y}
+}
+function avatar(id){let a=avatars.get(id);if(!a){a=makeBot(id);avatars.set(id,a)}return a}
 function drop(id){const n=names3d.get(id);if(n){scene.remove(n);names3d.delete(id)}(avatars.get(id)||[]).forEach(m=>scene.remove(m));avatars.delete(id)}
 function pose(id,p){
-  if(p&&p[0]){let n=names3d.get(id);if(!n){n=tag(String(p[3]||'Player').slice(0,16));names3d.set(id,n)}n.position.fromArray(p[0][0]);n.position.y+=.28}avatar(id).forEach((m,i)=>{const v=p&&p[i];m.visible=!!v;if(v){m.position.fromArray(v[0]);m.quaternion.fromArray(v[1])}})}
+  if(p&&p[0]){let n=names3d.get(id);if(!n){n=tag(String(p[3]||'Player').slice(0,16));names3d.set(id,n)}n.position.fromArray(p[0][0]);n.position.y+=.28}setBot(avatar(id),p)}
 function myPose(){
   const get=o=>[arr(o.getWorldPosition(new V())),arr(o.getWorldQuaternion(new THREE.Quaternion()))];
   return[get(camera),...hands.slice(1).map(h=>renderer.xr.isPresenting&&h.src?get(h.c):null),myName];
