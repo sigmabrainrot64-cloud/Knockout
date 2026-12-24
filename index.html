@@ -235,14 +235,17 @@ const mirror=new Reflector(new THREE.PlaneGeometry(3,2),{textureWidth:512,textur
 mirror.position.set(0,1.2,12.38);mirror.rotation.y=Math.PI;scene.add(mirror);
 let self=null,selfSeen=0;const selfRoot=new THREE.Group();selfRoot.visible=false;scene.add(selfRoot);
 const reflect=mirror.onBeforeRender;
-mirror.onBeforeRender=(...args)=>{
-  if(camera.getWorldPosition(new V()).z<7.5)return; // only reflect while you are in the lobby
+const showHead=v=>self&&self[0].children.forEach(c=>c.visible=v);
+function updateSelf(dt){
   if(!self){self=makeBot(myName);selfRoot.add(...self)}
   const p=myPose(),head=new V().fromArray(p[0][0]),q=new THREE.Quaternion().fromArray(p[0][1]);
   [-.28,.28].forEach((x,i)=>{if(!p[i+1])p[i+1]=[new V(x,-.55,0).applyQuaternion(q).add(head).toArray(),p[0][1]]});
-  const now=performance.now(),dt=Math.min(.05,(now-selfSeen)/1000);selfSeen=now;
-  setBot(self,p,ko.has(myId));animate(self,dt);
-  selfRoot.visible=true;reflect(...args);selfRoot.visible=false;
+  setBot(self,p,ko.has(myId));animate(self,dt);showHead(false);
+  selfRoot.visible=renderer.xr.isPresenting;
+}
+mirror.onBeforeRender=(...args)=>{
+  if(!self||camera.getWorldPosition(new V()).z<7.5)return; // only reflect while you are in the lobby
+  const seen=selfRoot.visible;selfRoot.visible=true;showHead(true);reflect(...args);showHead(false);selfRoot.visible=seen;
 };
 // Fighting. The host decides every hit; each player applies their own shove.
 let ko=new Set(),myId='host',push=new V();const koUntil=new Map(),lastHands=new Map(),stars=new Map();
@@ -315,7 +318,7 @@ function makeBot(id){
   const all=[head,...mitts,body,...arms];all.forEach(o=>scene.add(o));return all;
 }
 function setBot(a,p,down){
-  const u=a[3].userData;u.down=down;
+  const u=a[3].userData;u.down=down;u.floor=p&&Number.isFinite(p[4])?p[4]:0;
   for(let i=0;i<3;i++){
     const o=a[i],v=p&&p[i];if(!v){o.visible=false;continue}
     const to=o.userData.to??={p:new V(),q:new THREE.Quaternion()};to.p.fromArray(v[0]);to.q.fromArray(v[1]);
@@ -335,10 +338,20 @@ function animate(a,dt,snap){
   u.legs.forEach((leg,i)=>leg.rotation.x=u.down?0:Math.sin(u.phase+i*Math.PI)*Math.min(.8,u.speed*.6));
   a[3].position.copy(a[0].position);a[3].rotation.y=new THREE.Euler().setFromQuaternion(a[0].quaternion,'YXZ').y;
   a[3].rotation.x=u.down?Math.PI/2:0;a[3].scale.y=1+Math.sin(performance.now()*.0025)*.015;
+  const t=performance.now()*.001,run=Math.min(1,u.speed),step=Math.sin(u.phase);
+  a[3].rotation.order='YXZ';
+  if(!u.down){ // wobbly: sway, lean into the run, flailing legs
+    a[3].rotation.z=Math.sin(t*3.1)*.09+step*run*.28;a[3].rotation.x=Math.sin(t*2.3)*.06-run*.22;
+    u.legs.forEach((leg,i)=>{leg.rotation.z=Math.sin(t*4+i*3)*.08+Math.cos(u.phase+i*Math.PI)*run*.35;leg.scale.y=1+Math.sin(u.phase*2+i*2)*run*.18});
+  }
+  const squish=Math.sin(t*5)*.035+step*run*.08;a[0].scale.set(1+squish,1-squish,1+squish);
+  // stretch body and legs so the feet reach whatever the player is standing on (feet sit 1.16 below the head)
+  const tall=u.down?1:THREE.MathUtils.clamp((a[0].position.y-u.floor)/1.16,.35,1.8);
+  a[3].scale.y*=tall;
   a[3].updateMatrixWorld();
   for(let i=0;i<2;i++){const arm=a[4+i],hand=a[1+i];arm.visible=hand.visible;if(!arm.visible)continue;
     const from=a[3].localToWorld(new V(i?.17:-.17,-.3,0)),d=hand.position.clone().sub(from),len=d.length();
-    arm.position.copy(from).addScaledVector(d,.5);arm.scale.y=len;arm.quaternion.setFromUnitVectors(new V(0,1,0),d.normalize())}
+    arm.position.copy(from).addScaledVector(d,.5);arm.position.y+=Math.sin(t*8+i*2)*(.012+run*.04);arm.scale.y=len;arm.quaternion.setFromUnitVectors(new V(0,1,0),d.normalize())}
 }
 function avatar(id){let a=avatars.get(id);if(!a){a=makeBot(id);avatars.set(id,a)}return a}
 function drop(id){const n=names3d.get(id);if(n){scene.remove(n);names3d.delete(id)}(avatars.get(id)||[]).forEach(m=>scene.remove(m));avatars.delete(id)}
@@ -346,7 +359,7 @@ function pose(id,p){
   if(p&&p[0]){let n=names3d.get(id);if(!n){n=tag(String(p[3]||'Player').slice(0,16));names3d.set(id,n)}n.position.fromArray(p[0][0]);n.position.y+=.28}setBot(avatar(id),p,ko.has(id))}
 function myPose(){
   const get=o=>[arr(o.getWorldPosition(new V())),arr(o.getWorldQuaternion(new THREE.Quaternion()))];
-  return[get(camera),...hands.slice(1).map(h=>renderer.xr.isPresenting&&h.src?get(h.c):null),myName];
+  return[get(camera),...hands.slice(1).map(h=>renderer.xr.isPresenting&&h.src?get(h.c):null),myName,+rig.position.y.toFixed(3)];
 }
 function myHolds(){
   const out=[];
@@ -469,7 +482,7 @@ renderer.setAnimationLoop(()=>{
   if(client)smooth(dt);else for(const o of [...items]){if(o.body.position.y<-5||Math.abs(o.body.position.x)>60||Math.abs(o.body.position.z)>60){remove(o);continue}o.mesh.position.copy(o.body.position);o.mesh.quaternion.copy(o.body.quaternion)}
   $('count').textContent=items.length+' objects. Next VR spawn: '+names[current]+'.';
   for(const a of avatars.values())animate(a,dt);
-  brawl(dt);netTick(dt);
+  updateSelf(dt);brawl(dt);netTick(dt);
   renderer.render(scene,camera);
 });
 </script>
