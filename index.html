@@ -46,7 +46,7 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 const $=id=>document.getElementById(id), V=THREE.Vector3;
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
-renderer.shadowMap.enabled=true;renderer.xr.enabled=true;document.body.appendChild(renderer.domElement);
+renderer.xr.setFramebufferScaleFactor(.85);renderer.xr.enabled=true;document.body.appendChild(renderer.domElement);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9fc7e8);scene.fog=new THREE.Fog(0x9fc7e8,20,60);
 const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.05,100);
 const rig=new THREE.Group();rig.add(camera);scene.add(rig);camera.position.y=1.6;rig.position.z=10.5;const startX=Math.random()*4-2;
@@ -56,7 +56,7 @@ Object.assign(sun.shadow.camera,{left:-12,right:12,top:12,bottom:-12});sun.shado
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.MeshStandardMaterial({color:0x2f4858}));
 floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor,new THREE.GridHelper(40,40,0xffc533,0x57788c));
 
-const world=new CANNON.World();world.gravity.set(0,-9.82,0);world.allowSleep=true;world.solver.iterations=15;
+const world=new CANNON.World();world.gravity.set(0,-9.82,0);world.allowSleep=true;world.solver.iterations=8;
 world.broadphase=new CANNON.SAPBroadphase(world);
 world.defaultContactMaterial.friction=.5;world.defaultContactMaterial.restitution=.2;
 const ground=new CANNON.Body({mass:0,shape:new CANNON.Plane()});ground.quaternion.setFromEuler(-Math.PI/2,0,0);world.addBody(ground);
@@ -231,15 +231,16 @@ function tag(text){
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c)}));sp.scale.set(.4,.1,1);scene.add(sp);return sp;
 }
 // Lobby mirror. Your own bot is shown only in the reflection.
-const mirror=new Reflector(new THREE.PlaneGeometry(3,2),{textureWidth:768,textureHeight:512,color:0xcccccc});
+const mirror=new Reflector(new THREE.PlaneGeometry(3,2),{textureWidth:512,textureHeight:342,color:0xcccccc});
 mirror.position.set(0,1.2,12.38);mirror.rotation.y=Math.PI;scene.add(mirror);
 let self=null;
 const reflect=mirror.onBeforeRender;
 mirror.onBeforeRender=(...args)=>{
+  if(camera.getWorldPosition(new V()).z<7.5)return; // only reflect while you are in the lobby
   self??=makeBot(myName);
   const p=myPose(),head=new V().fromArray(p[0][0]),q=new THREE.Quaternion().fromArray(p[0][1]);
   [-.28,.28].forEach((x,i)=>{if(!p[i+1])p[i+1]=[new V(x,-.55,0).applyQuaternion(q).add(head).toArray(),p[0][1]]});
-  setBot(self,p);reflect(...args);self.forEach(o=>o.visible=false);
+  setBot(self,p);animate(self,.014,true);reflect(...args);self.forEach(o=>o.visible=false);
 };
 // Fighting. The host decides every hit; each player applies their own shove.
 let ko=new Set(),myId='host',push=new V();const koUntil=new Map(),lastHands=new Map(),stars=new Map();
@@ -303,15 +304,30 @@ function makeBot(id){
   for(const m of mitts){part(m,new THREE.SphereGeometry(.065,14,10),paint);part(m,new THREE.TorusGeometry(.04,.012,8,16),dark,0,0,.06)}
   part(body,new THREE.CylinderGeometry(.13,.21,.45,18),paint,0,-.47,0);
   part(body,new THREE.BoxGeometry(.22,.26,.1),dark,0,-.42,.19);
-  for(const x of[-.11,.11]){part(body,new THREE.CylinderGeometry(.045,.045,.4),dark,x,-.9,0);part(body,new THREE.BoxGeometry(.13,.08,.2),paint,x,-1.12,-.03)}
+  body.userData.legs=[-.11,.11].map(x=>{const leg=new THREE.Group();leg.position.set(x,-.7,0);body.add(leg);part(leg,new THREE.CylinderGeometry(.045,.045,.4),dark,0,-.2,0);part(leg,new THREE.BoxGeometry(.13,.08,.2),paint,0,-.42,-.03);return leg});
   const all=[head,...mitts,body];all.forEach(o=>scene.add(o));return all;
 }
 function setBot(a,p,down){
-  for(let i=0;i<3;i++){const v=p&&p[i];a[i].visible=!!v;if(v){a[i].position.fromArray(v[0]);a[i].quaternion.fromArray(v[1])}}
+  const u=a[3].userData;u.down=down;
+  for(let i=0;i<3;i++){
+    const o=a[i],v=p&&p[i];if(!v){o.visible=false;continue}
+    const to=o.userData.to??={p:new V(),q:new THREE.Quaternion()};to.p.fromArray(v[0]);to.q.fromArray(v[1]);
+    if(down&&i===0)to.p.y=Math.max(.2,to.p.y-1.3);
+    if(!o.visible){o.position.copy(to.p);o.quaternion.copy(to.q)}
+    o.visible=!(down&&i>0);
+  }
   a[3].visible=a[0].visible;
-  if(a[0].visible){a[3].position.copy(a[0].position);a[3].rotation.y=new THREE.Euler().setFromQuaternion(a[0].quaternion,'YXZ').y}
-  a[3].rotation.x=0;
-  if(down&&a[0].visible){a[0].position.y=Math.max(.2,a[0].position.y-1.3);a[3].position.copy(a[0].position);a[3].rotation.x=Math.PI/2;a[1].visible=a[2].visible=false}
+}
+// Glide toward the latest network pose, then animate the legs and breathing.
+function animate(a,dt,snap){
+  if(!a[0].visible)return;
+  const u=a[3].userData,was=a[0].position.clone(),k=snap?1:1-Math.exp(-dt*14);
+  for(let i=0;i<3;i++){const t=a[i].userData.to;if(t){a[i].position.lerp(t.p,k);a[i].quaternion.slerp(t.q,k)}}
+  const speed=snap?0:Math.min(4,Math.hypot(a[0].position.x-was.x,a[0].position.z-was.z)/Math.max(dt,.001));
+  u.speed=(u.speed||0)*.85+speed*.15;u.phase=(u.phase||0)+u.speed*dt*7;
+  u.legs.forEach((leg,i)=>leg.rotation.x=u.down?0:Math.sin(u.phase+i*Math.PI)*Math.min(.8,u.speed*.6));
+  a[3].position.copy(a[0].position);a[3].rotation.y=new THREE.Euler().setFromQuaternion(a[0].quaternion,'YXZ').y;
+  a[3].rotation.x=u.down?Math.PI/2:0;a[3].scale.y=1+Math.sin(performance.now()*.0025)*.015;
 }
 function avatar(id){let a=avatars.get(id);if(!a){a=makeBot(id);avatars.set(id,a)}return a}
 function drop(id){const n=names3d.get(id);if(n){scene.remove(n);names3d.delete(id)}(avatars.get(id)||[]).forEach(m=>scene.remove(m));avatars.delete(id)}
@@ -339,7 +355,7 @@ function netTick(dt){
   referee(.05);
   const players={host:myPose()};for(const[id,g]of guests)players[id]=g.pose;
   const snap={t:'snap',low,ko:[...ko],players,items:items.map(o=>[o.id,o.name,...arr(o.mesh.position),...arr(o.mesh.quaternion)])};
-  for(const[id,g]of guests)if(g.c.open)g.c.send({...snap,you:id});
+  for(const[id,g]of guests)if(g.c.open&&!(g.c.dataChannel?.bufferedAmount>32000))g.c.send({...snap,you:id}); // skip frames instead of queueing them
 }
 const targets=new Map();
 function snapshot(m){
@@ -366,36 +382,38 @@ function receive(id,m){
   if(m.t==='boom')boom();if(m.t==='grav')gravity();if(m.t==='reset')reset();
 }
 // One shared lobby: the first player in hosts it, everyone else joins them.
-const LOBBY='knockabout-lobby-7q2m9x';let attempt=0;
-const count=()=>say('In the lobby: '+(guests.size+1)+' players.');
-function retry(n){
+let attempt=0,slot=0,fails=0;
+const room=()=>'knockabout-v2-lobby-7q2m9x-'+slot;
+const count=()=>say('Room '+(slot+1)+': '+(guests.size+1)+' players.');
+function retry(n,why){
   if(n!==attempt)return;attempt++;
+  if(++fails>=2){slot=(slot+1)%3;fails=0} // a stuck or sleeping host: try the next room
   if(peer)peer.destroy();peer=null;client=null;hosting=false;
   ko.clear();koUntil.clear();myId='host';
   for(const id of[...avatars.keys()])drop(id);guests.clear();targets.clear();
-  say('Reconnecting to the lobby...');setTimeout(lobby,1000+Math.random()*2000);
+  say('Reconnecting: '+(why||'host left'));setTimeout(lobby,1000+Math.random()*2000);
 }
 function lobby(){
-  const n=++attempt;peer=new Peer(LOBBY);
+  const n=++attempt;peer=new Peer(room());
   peer.on('open',()=>{
     for(const o of items){o.body.position.copy(o.mesh.position);o.body.quaternion.copy(o.mesh.quaternion);o.body.velocity.set(0,0,0);o.body.wakeUp()}
-    nextId=Math.max(nextId,...items.map(o=>o.id+1));hosting=true;count();
+    nextId=Math.max(nextId,...items.map(o=>o.id+1));hosting=true;fails=0;count();
   });
   peer.on('connection',c=>{
     c.on('open',()=>{if(guests.size>=7)return c.close();guests.set(c.peer,{c,pose:null,holds:[]});count()});
     c.on('data',m=>receive(c.peer,m));
     c.on('close',()=>{guests.delete(c.peer);drop(c.peer);count()});
   });
-  peer.on('error',e=>{if(e.type==='unavailable-id')join(n);else if(!hosting)retry(n)});
+  peer.on('error',e=>{if(e.type==='unavailable-id')join(n);else if(!hosting)retry(n,e.type)});
 }
 function join(n){
   peer.destroy();const me=peer=new Peer();
-  const timer=setTimeout(()=>{if(!client)retry(n)},10000);
-  me.on('error',()=>{clearTimeout(timer);retry(n)});
+  const timer=setTimeout(()=>{if(!client)retry(n,'host not answering')},8000);
+  me.on('error',e=>{clearTimeout(timer);retry(n,e.type)});
   me.on('open',()=>{
-    const c=me.connect(LOBBY);
-    c.on('open',()=>{clearTimeout(timer);while(items.length)remove(items[0]);targets.clear();hands.forEach(h=>h.o=null);client=c;say('You joined the lobby.')});
-    c.on('data',m=>{if(m.t==='shove')push.fromArray(m.d);if(m.t==='snap'){snapshot(m);say('In the lobby: '+Object.keys(m.players).length+' players.')}});
+    const c=me.connect(room());
+    c.on('open',()=>{clearTimeout(timer);while(items.length)remove(items[0]);targets.clear();hands.forEach(h=>h.o=null);client=c;fails=0;say('Joined room '+(slot+1)+'.')});
+    c.on('data',m=>{if(m.t==='shove')push.fromArray(m.d);if(m.t==='snap'){snapshot(m);say('Room '+(slot+1)+': '+Object.keys(m.players).length+' players.')}});
     c.on('close',()=>retry(n));
   });
 }
@@ -435,9 +453,10 @@ renderer.setAnimationLoop(()=>{
     if(solid(camera.getWorldPosition(new V()).setX(rig.position.x).setZ(rig.position.z)))rig.position.copy(was);
     if(mouse.o){camera.updateMatrixWorld();ray.setFromCamera(ndc,camera);hold(mouse)}
   }
-  if(!client)world.step(1/90,dt,5);
+  if(!client)world.step(1/72,dt,3);
   if(client)smooth(dt);else for(const o of [...items]){if(o.body.position.y<-5||Math.abs(o.body.position.x)>60||Math.abs(o.body.position.z)>60){remove(o);continue}o.mesh.position.copy(o.body.position);o.mesh.quaternion.copy(o.body.quaternion)}
   $('count').textContent=items.length+' objects. Next VR spawn: '+names[current]+'.';
+  for(const a of avatars.values())animate(a,dt);
   brawl(dt);netTick(dt);
   renderer.render(scene,camera);
 });
