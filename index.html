@@ -10,53 +10,33 @@
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#8bd5ff;font-family:system-ui,Arial;color:#fff}
 canvas{display:block;touch-action:none}
 #hud{position:fixed;inset:0;pointer-events:none}
-#brand{position:absolute;top:18px;left:20px;font-size:22px;font-weight:1000;letter-spacing:3px}
+#brand{position:absolute;top:18px;left:20px;font-size:22px;font-weight:1000;letter-spacing:3px;text-shadow:0 3px 12px #1238}
 #hint{position:absolute;left:20px;bottom:18px;background:#101c2dcc;padding:10px 14px;border-radius:12px;font-size:12px;line-height:1.55}
 #actions{position:absolute;right:18px;top:18px;display:flex;gap:8px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end;max-width:60vw}
-button{border:1px solid #ffffff55;background:#172535;color:white;border-radius:12px;padding:11px 15px;font-weight:800;cursor:pointer}
-#enter,#play{background:#a8f13c;color:#17210e;border:0}
-#menu{position:fixed;inset:0;display:grid;place-items:center;background:#07142199;z-index:5}
-#panel{width:min(440px,calc(100% - 32px));padding:28px;border-radius:24px;background:linear-gradient(150deg,#243a4b,#101c2b);text-align:center}
-#panel h1{font-size:38px;letter-spacing:5px}
-#panel button{width:100%;margin:5px 0;padding:15px}
-#room{display:none;color:#b9f98b}
-#status{position:absolute;right:20px;bottom:18px;font-size:12px;background:#10283a99;padding:8px 12px}
+button{border:1px solid #ffffff55;background:#172535eF;color:white;border-radius:12px;padding:11px 15px;font-weight:800;cursor:pointer;box-shadow:0 5px 15px #10243b44}
+button:hover{background:#2c4358}
+#enter{background:#a8f13c;color:#17210e;border:0}
+#menu{position:fixed;inset:0;display:grid;place-items:center;background:#07142199;backdrop-filter:blur(8px);z-index:5}
+#panel{width:min(440px,calc(100% - 32px));padding:28px;border-radius:24px;background:linear-gradient(150deg,#243a4b,#101c2b);border:1px solid #ffffff33;box-shadow:0 20px 80px #0008;text-align:center}
+#panel h1{font-size:38px;letter-spacing:5px;margin:0 0 5px}
+#panel p{color:#c2d4df;margin:0 0 22px}
+#panel button{width:100%;margin:5px 0;padding:15px;font-size:15px}
+#play{background:#a8f13c;color:#15200c;border:0}
+#room{display:none;margin-top:12px;color:#b9f98b;font-size:13px}
+#room input{width:100%;padding:12px;border-radius:10px;border:1px solid #ffffff55;background:#0b1722;color:white;margin:6px 0}
+#netstatus{font-size:12px;color:#b9f98b;margin-top:8px}
+#close{background:transparent;border-color:#ffffff33}
+#status{position:absolute;right:20px;bottom:18px;font-size:12px;color:#efffff;background:#10283a99;padding:8px 12px;border-radius:10px}
 </style>
-<script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
-</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
-<div id="menu">
-<div id="panel">
-<h1>KNOCKABOUT</h1>
-<p>VR PHYSICS PLAYGROUND</p>
-<button id="play">ENTER PLAYGROUND</button>
-<button id="vrmenu">ENTER VR</button>
-<button id="roomBtn">ROOM OPTIONS</button>
-<div id="room">Local sandbox is ready. Online rooms require a hosted multiplayer server.</div>
-<button id="close">CLOSE MENU</button>
-</div>
-</div>
-<div id="hud">
-<div id="brand">KNOCKABOUT</div>
-<div id="actions">
-<button id="spawn">SPAWN OBJECT</button>
-<button id="blast">BLAST</button>
-<button id="reset">RESET</button>
-<button id="enter">ENTER VR</button>
-</div>
-<div id="hint">
-WASD — move · Mouse — look<br>
-Click object — grab · Release — throw<br>
-1–4 — change object · Space — jump · Esc — menu<br>
-VR: Trigger — grab / throw · Grip — climb · Sticks — move / turn
-</div>
-<div id="status">Physics playground ready</div>
-</div>
+<div id="menu"><div id="panel"><h1>KNOCKABOUT</h1><p>VR PHYSICS PLAYGROUND</p><button id="play">ENTER PLAYGROUND</button><button id="vrmenu">ENTER VR</button><button id="roomBtn">ROOM OPTIONS</button><div id="room"><input id="roomCode" maxlength="16" placeholder="Room code (e.g. PARK123)" autocomplete="off"><button id="hostRoom">HOST ROOM</button><button id="joinRoom">JOIN ROOM</button><div id="netstatus">Not connected</div></div><button id="close">CLOSE MENU</button></div></div>
+<div id="hud"><div id="brand">KNOCKABOUT</div><div id="actions"><button id="spawn">SPAWN OBJECT</button><button id="blast">BLAST</button><button id="reset">RESET</button><button id="enter">ENTER VR</button></div><div id="hint">WASD — move · Click + mouse — look<br>Click object — grab · Release — throw<br>1–4 — change object · Space — jump · Esc — menu<br>VR: Left stick — move · Right stick — turn<br>Trigger — grab / throw · Grip — climb</div><div id="status">Physics playground ready</div></div>
 <script type="module">
 import * as THREE from 'three';
 import {XRControllerModelFactory} from 'three/addons/webxr/XRControllerModelFactory.js';
+import {Peer} from 'https://esm.sh/peerjs@1.5.4';
 
 const $=id=>document.getElementById(id);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
@@ -91,11 +71,10 @@ scene.add(sun);
 
 const mat=(c,r=.8)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
 const materials={
-grass:mat(0x65b95c),concrete:mat(0x8c969d),
-dark:mat(0x344454),wood:mat(0xb77b45),
-orange:mat(0xf07832),yellow:mat(0xffd33d),
-blue:mat(0x3a9ed8),red:mat(0xe45d50),
-white:mat(0xf1f3ed),green:mat(0x83c94b)
+grass:mat(0x65b95c),concrete:mat(0x8c969d),dark:mat(0x344454),
+wood:mat(0xb77b45),orange:mat(0xf07832),yellow:mat(0xffd33d),
+blue:mat(0x3a9ed8),red:mat(0xe45d50),white:mat(0xf1f3ed),
+green:mat(0x83c94b)
 };
 
 function box(w,h,d,x,y,z,m,shadow=true){
@@ -113,8 +92,9 @@ box(1.2,.04,34,i*2,.02,-2,mat(i%2?0x8b969c:0xa5adb0),false);
 }
 
 box(18,.5,15,0,.1,-5,materials.concrete);
-for(let x=-8;x<=8;x+=2)
+for(let x=-8;x<=8;x+=2){
 box(.035,.015,14,x,.36,-5,mat(0x697780),false);
+}
 
 const climbables=[];
 function platform(w,h,d,x,y,z,m){
@@ -138,15 +118,15 @@ box(5,.25,4,15,4.15,-15,materials.dark);
 
 function beam(a,b,r,m){
 const d=new THREE.Vector3(...b).sub(new THREE.Vector3(...a));
-const o=box(r,d.length(),r,
-(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,m);
+const o=box(r,d.length(),r,(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,m);
 o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());
 return o;
 }
 
 for(const x of[-9,9,15]){
-for(let y=.3;y<4.5;y+=.55)
+for(let y=.3;y<4.5;y+=.55){
 box(.12,.08,.12,x-2.58,y,-5,materials.yellow,false);
+}
 beam([x-2.58,0,-5],[x-2.58,4,-5],.13,materials.yellow);
 }
 
@@ -156,20 +136,17 @@ ramp.rotation.x=-.25;
 }
 
 for(let i=0;i<5;i++){
-const p=box(1.1,.18,.18,-2+i,0,-13,materials.yellow);
+const p=box(1.1,.18,.18,-2+i,-.0,-13,materials.yellow);
 p.position.y=.6+(i%2)*.45;
 }
 
 function tree(x,z,s=1){
-const trunk=new THREE.Mesh(
-new THREE.CylinderGeometry(.22*s,.3*s,1.7*s,8),materials.wood);
+const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.22*s,.3*s,1.7*s,8),materials.wood);
 trunk.position.set(x,.85*s,z);
 trunk.castShadow=true;
 scene.add(trunk);
 for(let j=0;j<3;j++){
-const crown=new THREE.Mesh(
-new THREE.IcosahedronGeometry(1.05*s-j*.12,1),
-mat([0x55ad58,0x6fc766,0x83d16c][j]));
+const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(1.05*s-j*.12,1),mat([0x55ad58,0x6fc766,0x83d16c][j]));
 crown.position.set(x+(j-1)*.35*s,1.9*s+j*.25*s,z);
 crown.castShadow=true;
 scene.add(crown);
@@ -198,8 +175,7 @@ const types=[
 
 function spawn(type=selectedType,pos){
 const t=types[type];
-const p=pos||camera.getWorldPosition(new THREE.Vector3())
-.add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(2));
+const p=pos||camera.getWorldPosition(new THREE.Vector3()).add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(2));
 p.y=Math.max(.6,p.y);
 let mesh;
 if(t.shape==='sphere')mesh=new THREE.Mesh(new THREE.SphereGeometry(t.r,24,18),mat(t.color,.45));
@@ -219,32 +195,23 @@ return o;
 function reset(){
 for(const o of objects)scene.remove(o.mesh);
 objects.length=0;
-for(let y=0;y<4;y++)
-for(let x=0;x<4-y;x++)
-spawn(0,new THREE.Vector3((x-(3-y)/2)*.72,.6+y*.68,-4));
+for(let y=0;y<4;y++)for(let x=0;x<4-y;x++)spawn(0,new THREE.Vector3((x-(3-y)/2)*.72,.6+y*.68,-4));
 spawn(1,new THREE.Vector3(-2,1,-2));
 spawn(2,new THREE.Vector3(2,1,-2));
 $('status').textContent='Sandbox reset';
 }
 
 function blast(){
-const c=camera.getWorldPosition(new THREE.Vector3())
-.add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(2));
+const c=camera.getWorldPosition(new THREE.Vector3()).add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(2));
 for(const o of objects){
 const d=o.mesh.position.clone().sub(c),l=Math.max(.5,d.length());
-if(l<9){
-d.normalize().multiplyScalar(13/l);
-d.y+=3;
-o.vel.add(d);
-}
+if(l<9){d.normalize().multiplyScalar(13/l);d.y+=3;o.vel.add(d);}
 }
 $('status').textContent='Physics blast!';
 }
 
 let held=null,holdDist=2,prevHand=null;
-const ray=new THREE.Raycaster();
-const mouse=new THREE.Vector2();
-
+const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();
 function rayFromMouse(e){
 mouse.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);
 ray.setFromCamera(mouse,camera);
@@ -252,6 +219,9 @@ ray.setFromCamera(mouse,camera);
 
 renderer.domElement.addEventListener('pointerdown',e=>{
 if(renderer.xr.isPresenting)return;
+if(document.pointerLockElement!==renderer.domElement){
+renderer.domElement.requestPointerLock?.();
+}
 rayFromMouse(e);
 const hits=ray.intersectObjects(objects.map(o=>o.mesh));
 if(hits.length){
@@ -259,15 +229,14 @@ held=objects.find(o=>o.mesh===hits[0].object);
 held.held=true;
 holdDist=hits[0].distance;
 prevHand=held.mesh.position.clone();
-}else look={x:e.clientX,y:e.clientY};
+}
 });
 
-let look=null,yaw=0,pitch=0;
-renderer.domElement.addEventListener('pointermove',e=>{
-if(look){
-yaw-=(e.clientX-look.x)*.004;
-pitch=Math.max(-1.2,Math.min(1.2,pitch-(e.clientY-look.y)*.004));
-look={x:e.clientX,y:e.clientY};
+let look=null;
+document.addEventListener('mousemove',e=>{
+if(document.pointerLockElement===renderer.domElement&&!renderer.xr.isPresenting){
+yaw-=e.movementX*.0025;
+pitch=Math.max(-1.2,Math.min(1.2,pitch-e.movementY*.0025));
 }
 });
 
@@ -290,20 +259,19 @@ renderer.domElement.addEventListener('wheel',e=>{
 if(held)holdDist=Math.max(.6,Math.min(7,holdDist-e.deltaY*.004));
 });
 
-let vy=0;
+let yaw=0,pitch=0,vy=0,onGround=true;
 const keys={};
 addEventListener('keydown',e=>{
 keys[e.key.toLowerCase()]=true;
-if(e.key===' ')vy=6;
+if(e.key===' '&&onGround){vy=6;onGround=false;}
 if('1234'.includes(e.key))selectedType=Number(e.key)-1;
 if(e.key==='Escape')openMenu();
 });
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 
-function openMenu(){$('menu').style.display='grid'}
-function closeMenu(){$('menu').style.display='none'}
-
-$('play').onclick=()=>{closeMenu();reset()};
+function openMenu(){$('menu').style.display='grid';}
+function closeMenu(){$('menu').style.display='none';}
+$('play').onclick=()=>{closeMenu();reset();};
 $('close').onclick=closeMenu;
 $('roomBtn').onclick=()=>$('room').style.display=$('room').style.display==='block'?'none':'block';
 $('spawn').onclick=()=>spawn();
@@ -324,26 +292,20 @@ controllers.push(h);
 
 c.addEventListener('selectstart',()=>{
 const o=raycastController(h);
-if(o){h.held=o;o.held=true}
+if(o){h.held=o;o.held=true;}
 });
-
 c.addEventListener('selectend',()=>{
 if(h.held){
 h.held.held=false;
-h.held.vel.copy(h.held.mesh.position.clone().sub(h.prev).multiplyScalar(12)).clampLength(0,16);
+h.held.vel.copy(h.held.mesh.position.clone().sub(h.prev).multiplyScalar(12).clampLength(0,16));
 h.held=null;
 }
 });
-
 c.addEventListener('squeezestart',()=>{
 const p=new THREE.Vector3().setFromMatrixPosition(c.matrixWorld);
-const b=climbables.find(b=>
-p.x>=b.min.x-.5&&p.x<=b.max.x+.5&&
-p.y>=b.min.y-.5&&p.y<=b.max.y+.5&&
-p.z>=b.min.z-.5&&p.z<=b.max.z+.5);
+const b=climbables.find(b=>p.x>=b.min.x-.5&&p.x<=b.max.x+.5&&p.y>=b.min.y-.5&&p.y<=b.max.y+.5&&p.z>=b.min.z-.5&&p.z<=b.max.z+.5);
 if(b)h.gripStart=p;
 });
-
 c.addEventListener('squeezeend',()=>h.gripStart=null);
 }
 
@@ -375,6 +337,117 @@ $('status').textContent='VR unavailable: '+e.message;
 }
 }
 
+let peer=null,isHost=false,roomKey='',hostConn=null;
+const peers=new Map(),remotePlayers=new Map();
+const playerMat=mat(0x9be84a,.6);
+
+function makeRemote(id){
+const g=new THREE.Group();
+const body=new THREE.Mesh(new THREE.CapsuleGeometry(.28,.75,4,8),playerMat);
+body.position.y=.9;
+g.add(body);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.2,12,10),mat(0xf0c69b));
+head.position.y=1.52;
+g.add(head);
+scene.add(g);
+remotePlayers.set(id,g);
+return g;
+}
+
+function applyRemote(id,d){
+if(!d||!Array.isArray(d.p))return;
+const g=remotePlayers.get(id)||makeRemote(id);
+g.position.set(Number(d.p[0])||0,Number(d.p[1])||0,Number(d.p[2])||0);
+g.rotation.y=Number(d.y)||0;
+}
+
+function handlePacket(id,data){
+if(data.type==='state'){
+const playerId=data.id||id;
+applyRemote(playerId,data);
+if(isHost){
+for(const [pid,c] of peers)if(pid!==id&&c.open)c.send({...data,id});
+}
+}else if(data.type==='bye'){
+const g=remotePlayers.get(id);
+if(g){scene.remove(g);remotePlayers.delete(id);}
+}
+}
+
+function addConnection(conn){
+peers.set(conn.peer,conn);
+conn.on('data',d=>handlePacket(conn.peer,d));
+conn.on('close',()=>{
+peers.delete(conn.peer);
+const g=remotePlayers.get(conn.peer);
+if(g){scene.remove(g);remotePlayers.delete(conn.peer);}
+});
+conn.on('error',e=>$('netstatus').textContent='Connection error: '+e.message);
+}
+
+async function hostOnline(){
+const code=$('roomCode').value.trim().toUpperCase();
+if(!/^[A-Z0-9-]{3,16}$/.test(code)){
+$('netstatus').textContent='Use 3–16 letters or numbers.';
+return;
+}
+try{
+if(peer)peer.destroy();
+isHost=true;
+roomKey=code;
+peer=new Peer('knockabout-'+code.toLowerCase());
+peer.on('open',id=>{
+$('netstatus').textContent='Hosting '+code+' — share this code';
+$('status').textContent='Online room hosted';
+});
+peer.on('connection',addConnection);
+peer.on('error',e=>$('netstatus').textContent='Host error: '+e.type+' (try another room code)');
+}catch(e){
+$('netstatus').textContent='Could not host: '+e.message;
+}
+}
+
+async function joinOnline(){
+const code=$('roomCode').value.trim().toUpperCase();
+if(!/^[A-Z0-9-]{3,16}$/.test(code)){
+$('netstatus').textContent='Enter the host room code.';
+return;
+}
+try{
+if(peer)peer.destroy();
+isHost=false;
+roomKey=code;
+peer=new Peer();
+peer.on('open',()=>{
+hostConn=peer.connect('knockabout-'+code.toLowerCase(),{reliable:true});
+hostConn.on('open',()=>{
+$('netstatus').textContent='Connected to '+code;
+$('status').textContent='Online multiplayer connected';
+addConnection(hostConn);
+});
+hostConn.on('error',e=>$('netstatus').textContent='Join error: '+e.message);
+});
+peer.on('error',e=>$('netstatus').textContent='Network error: '+e.type+' — check code and internet');
+}catch(e){
+$('netstatus').textContent='Could not join: '+e.message;
+}
+}
+
+$('hostRoom').onclick=hostOnline;
+$('joinRoom').onclick=joinOnline;
+
+let networkClock=0;
+function networkUpdate(dt){
+networkClock+=dt;
+if(networkClock<.05)return;
+networkClock=0;
+if(!peer||!peer.open)return;
+const state={type:'state',p:[rig.position.x,rig.position.y,rig.position.z],y:yaw};
+if(isHost){
+for(const [id,c] of peers)if(c.open)c.send({...state,id:'host'});
+}else if(hostConn&&hostConn.open)hostConn.send(state);
+}
+
 const clock=new THREE.Clock();
 
 function update(dt){
@@ -382,7 +455,7 @@ const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
 const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
 
 if(!renderer.xr.isPresenting){
-const speed=keys.shift?8:4;
+const speed=keys.shift?8:5;
 if(keys.w)rig.position.addScaledVector(forward,speed*dt);
 if(keys.s)rig.position.addScaledVector(forward,-speed*dt);
 if(keys.a)rig.position.addScaledVector(right,-speed*dt);
@@ -390,21 +463,40 @@ if(keys.d)rig.position.addScaledVector(right,speed*dt);
 camera.rotation.set(pitch,yaw,0,'YXZ');
 vy-=16*dt;
 rig.position.y+=vy*dt;
-if(rig.position.y<0){rig.position.y=0;vy=0}
+if(rig.position.y<0){rig.position.y=0;vy=0;onGround=true;}
+}else{
+const session=renderer.xr.getSession();
+if(session){
+for(const src of session.inputSources){
+const gp=src.gamepad;
+if(!gp)continue;
+const ax=gp.axes||[];
+if(src.handedness==='left'){
+const sx=ax.length>=4?ax[2]:ax[0],sz=ax.length>=4?ax[3]:ax[1];
+if(Math.abs(sx)>.12)rig.position.addScaledVector(right,sx*5*dt);
+if(Math.abs(sz)>.12)rig.position.addScaledVector(forward,-sz*5*dt);
+}else{
+const tx=ax.length>=4?ax[2]:ax[0];
+if(Math.abs(tx)>.15)yaw-=tx*2.2*dt;
 }
+}
+}
+}
+
+networkUpdate(dt);
 
 for(const h of controllers){
 h.c.updateMatrixWorld(true);
 if(h.held){
-const p=new THREE.Vector3().setFromMatrixPosition(h.c.matrixWorld)
-.add(new THREE.Vector3(0,0,-2).applyQuaternion(h.c.getWorldQuaternion(new THREE.Quaternion())));
+raycastController(h);
+ray.ray.at(2,new THREE.Vector3());
+const p=new THREE.Vector3().setFromMatrixPosition(h.c.matrixWorld).add(new THREE.Vector3(0,0,-2).applyQuaternion(h.c.getWorldQuaternion(new THREE.Quaternion())));
 h.prev.copy(h.held.mesh.position);
 h.held.mesh.position.lerp(p,.8);
 h.held.vel.set(0,0,0);
 }
 if(h.gripStart){
-const p=new THREE.Vector3().setFromMatrixPosition(h.c.matrixWorld);
-const delta=h.gripStart.clone().sub(p);
+const p=new THREE.Vector3().setFromMatrixPosition(h.c.matrixWorld),delta=h.gripStart.clone().sub(p);
 rig.position.add(delta);
 h.gripStart.copy(p);
 }
@@ -425,6 +517,7 @@ o.mesh.position.addScaledVector(o.vel,dt);
 o.vel.multiplyScalar(Math.pow(.992,dt*60));
 o.mesh.rotation.x+=o.ang.x*dt;
 o.mesh.rotation.y+=o.ang.y*dt;
+
 if(o.mesh.position.y<o.r){
 o.mesh.position.y=o.r;
 if(o.vel.y<0)o.vel.y*=-.38;
@@ -434,9 +527,7 @@ o.vel.z*=.88;
 if(o.mesh.position.y>30)o.vel.y=-2;
 
 for(const b of climbables){
-if(o.mesh.position.x>b.min.x-o.r&&o.mesh.position.x<b.max.x+o.r&&
-o.mesh.position.z>b.min.z-o.r&&o.mesh.position.z<b.max.z+o.r&&
-o.mesh.position.y-o.r<b.max.y&&o.mesh.position.y>b.max.y){
+if(o.mesh.position.x>b.min.x-o.r&&o.mesh.position.x<b.max.x+o.r&&o.mesh.position.z>b.min.z-o.r&&o.mesh.position.z<b.max.z+o.r&&o.mesh.position.y-o.r<b.max.y&&o.mesh.position.y>b.max.y){
 o.mesh.position.y=b.max.y+o.r;
 if(o.vel.y<0)o.vel.y*=-.25;
 }
@@ -455,6 +546,7 @@ camera.aspect=innerWidth/innerHeight;
 camera.updateProjectionMatrix();
 renderer.setSize(innerWidth,innerHeight);
 });
+
 reset();
 </script>
 </body>
