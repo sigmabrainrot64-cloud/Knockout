@@ -1,296 +1,538 @@
 
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>HOOPS VR</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;overflow:hidden;background:#080b12;font-family:Arial;color:white}
-#menu{position:fixed;inset:0;z-index:5;background:linear-gradient(#080b12dd,#080b12f5),radial-gradient(#30415c,#080b12);display:flex;align-items:center;justify-content:center}
-.panel{width:min(420px,90%);padding:32px;background:#141c2b;border:1px solid #35445c;border-radius:18px;text-align:center}
-h1{font-size:42px;margin:0 0 8px;letter-spacing:3px}
-p{color:#aab6c9}
-input,button{width:100%;padding:14px;margin-top:10px;border-radius:8px;border:1px solid #43516a;background:#202c40;color:white;font-size:15px}
-button{background:#e97826;border:0;font-weight:bold;cursor:pointer}
-button.secondary{background:#29364c}
-#hud{position:fixed;top:15px;left:15px;z-index:2;pointer-events:none}
+body{margin:0;overflow:hidden;background:#080b12;color:white;font-family:Arial}
+button,input{font:inherit}
+#menu{position:fixed;inset:0;z-index:10;background:#0b111cf5;display:flex;align-items:center;justify-content:center}
+.panel{width:min(420px,92%);background:#172235;padding:28px;border-radius:18px;text-align:center;border:1px solid #40516b}
+h1{font-size:45px;margin:0;letter-spacing:3px}
+.orange{color:#ff842e}
+input{width:100%;padding:13px;background:#25354d;border:1px solid #52637d;color:white;border-radius:8px;margin-top:10px}
+button{padding:13px;border:0;border-radius:9px;background:#ff842e;color:#10151d;font-weight:900;cursor:pointer}
+.panel button{width:100%;margin-top:10px}
+.secondary{background:#30415b;color:white}
+#hud{position:fixed;top:15px;left:15px;z-index:3;pointer-events:none}
 #score{font-size:24px;font-weight:bold}
-#status{font-size:13px;color:#aab6c9;margin-top:8px}
-#help{position:fixed;bottom:15px;left:15px;color:white;background:#101722bb;padding:12px;border-radius:8px;font-size:12px;z-index:2}
-#aim{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font-size:22px;pointer-events:none}
-#room{font-size:12px;color:#9eabc0;overflow-wrap:anywhere}
+#status{font-size:13px;color:#bdc9da;margin-top:5px}
+#controls{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);display:flex;gap:9px;z-index:4}
+#controls button{min-width:85px;min-height:56px;font-size:13px}
+#controls .secondary{background:#26364d;color:white}
+#help{position:fixed;top:85px;left:15px;color:#dce4ef;font-size:12px;z-index:2;pointer-events:none}
+#cross{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:2}
+#mobileMove{position:fixed;bottom:100px;left:18px;z-index:4;display:none;gap:5px}
+#mobileMove button{width:49px;height:49px;background:#26364ddd;color:white}
+@media(pointer:coarse){
+ #mobileMove{display:grid;grid-template-columns:repeat(3,49px)}
+ #controls{bottom:12px;left:auto;right:10px;transform:none;display:grid;grid-template-columns:repeat(2,85px)}
+ #controls button{min-width:85px}
+ #help{top:75px}
+}
 </style>
 </head>
 <body>
+
 <div id="menu">
  <div class="panel">
-  <h1>HOOPS</h1>
-  <p>ONLINE BASKETBALL</p>
-  <input id="nickname" placeholder="Your username" maxlength="16" value="Player">
-  <button onclick="startGame()">PLAY SOLO</button>
-  <input id="roomInput" placeholder="Enter room code to join">
-  <button class="secondary" onclick="hostGame()">CREATE MULTIPLAYER ROOM</button>
-  <button class="secondary" onclick="joinGame()">JOIN ROOM</button>
-  <button class="secondary" onclick="enterVR()">ENTER VR</button>
-  <p id="room"></p>
-  <p style="font-size:11px">Multiplayer requires an internet connection and PeerJS signaling.</p>
+  <h1>HO<span class="orange">OPS</span></h1>
+  <p>FIRST PERSON BASKETBALL</p>
+  <input id="username" placeholder="Username" value="Player">
+  <button id="play">PLAY SOLO</button>
+  <button id="vr" class="secondary">ENTER VR</button>
+  <input id="roomcode" placeholder="Room code">
+  <button id="host" class="secondary">CREATE ROOM</button>
+  <button id="join" class="secondary">JOIN ROOM</button>
+  <p id="menuStatus">Ready to play</p>
  </div>
 </div>
 
 <div id="hud">
  <div id="score">HOME 0 — 0 AWAY</div>
- <div id="status">Not connected</div>
+ <div id="status">Practice mode</div>
 </div>
-<div id="aim">+</div>
-<div id="help">WASD: Move | Mouse: Look | Click: Shoot<br>Space: Jump | Shift: Sprint<br>VR: Grip to grab, release to throw</div>
+
+<div id="help">
+ WASD: Move<br>
+ Mouse: Look<br>
+ E: Dribble<br>
+ F: Grab<br>
+ Left click: Shoot<br>
+ SHIFT: Sprint
+</div>
+
+<div id="cross">+</div>
+
+<div id="mobileMove">
+ <button id="forward">▲</button><button id="jump">JUMP</button><button id="back">▼</button>
+ <button id="left">◀</button><button id="stop">●</button><button id="right">▶</button>
+</div>
+
+<div id="controls">
+ <button id="grab" class="secondary">GRAB</button>
+ <button id="dribble" class="secondary">DRIBBLE</button>
+ <button id="shoot">SHOOT</button>
+ <button id="pass" class="secondary">PASS</button>
+</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r160/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 
 <script>
-let scene,camera,renderer,clock;
-let ball,ballVelocity=new THREE.Vector3();
-let keys={},yaw=0,pitch=0;
-let started=false,vrMode=false;
-let peer,conn,isHost=false;
-let remote=null,remoteMesh=null;
-let score=[0,0],ballHeld=false;
-let lastSend=0,playerName="Player";
-let controllers=[];
 const $=id=>document.getElementById(id);
 
-function makeMat(color,roughness=.8){
+let scene,camera,renderer,ball,clock;
+let started=false,vrMode=false;
+let yaw=0,pitch=0;
+let keys={};
+let score=[0,0];
+let ballHeld=false;
+let dribbling=false;
+let ballVelocity=new THREE.Vector3();
+let lastTime=0;
+let peer,connection;
+let isHost=false;
+let remoteData=null;
+let remotePlayer;
+let jumpVelocity=0;
+let groundHeight=1.7;
+let playerSpeed=4.5;
+let lastScore=0;
+let lastShot=0;
+let controllers=[];
+let movement={forward:false,back:false,left:false,right:false};
+
+const ballRadius=.24;
+
+function material(color,roughness=.8){
  return new THREE.MeshStandardMaterial({color,roughness});
 }
-function cube(name,x,y,z,sx,sy,sz,mat){
- const o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat);
- o.name=name;o.position.set(x,y,z);scene.add(o);return o;
+
+function box(x,y,z,sx,sy,sz,color){
+ const obj=new THREE.Mesh(
+  new THREE.BoxGeometry(sx,sy,sz),
+  material(color)
+ );
+ obj.position.set(x,y,z);
+ scene.add(obj);
+ return obj;
 }
-function buildCourt(){
- scene.background=new THREE.Color(0x111a28);
- scene.fog=new THREE.Fog(0x111a28,35,90);
- scene.add(new THREE.HemisphereLight(0xffffff,0x39404d,2));
- const light=new THREE.DirectionalLight(0xffffff,2.5);
- light.position.set(-8,15,5);scene.add(light);
 
- const floorMat=makeMat(0x986238);
- cube("floor",0,-.15,0,16,.3,30,floorMat);
+function makeCourt(){
+ scene.background=new THREE.Color(0x101b2b);
+ scene.fog=new THREE.Fog(0x101b2b,30,90);
 
- const lineMat=makeMat(0xffffff);
- function line(x,z,sx,sz){
-  cube("court line",x,.012,z,sx,.025,sz,lineMat);
+ scene.add(new THREE.HemisphereLight(0xffffff,0x555566,2));
+
+ let light=new THREE.DirectionalLight(0xffffff,2.5);
+ light.position.set(-7,15,5);
+ scene.add(light);
+
+ box(0,-.16,0,16,.3,30,0x956039);
+
+ const line=material(0xffffff);
+
+ function courtLine(x,z,sx,sz){
+  let o=new THREE.Mesh(new THREE.BoxGeometry(sx,.025,sz),line);
+  o.position.set(x,.015,z);
+  scene.add(o);
  }
- line(0,0,16,.07);
- line(0,-14.8,16,.08);
- line(0,14.8,16,.08);
- line(-7.95,0,.08,30);
- line(7.95,0,.08,30);
 
- const circle=new THREE.Mesh(new THREE.TorusGeometry(1.8,.035,8,64),lineMat);
- circle.rotation.x=Math.PI/2;circle.position.y=.025;scene.add(circle);
+ courtLine(0,0,16,.06);
+ courtLine(0,-14.8,16,.08);
+ courtLine(0,14.8,16,.08);
+ courtLine(-7.95,0,.08,30);
+ courtLine(7.95,0,.08,30);
 
- buildHoop(0,-13.3,1);
- buildHoop(0,13.3,-1);
+ let circle=new THREE.Mesh(
+  new THREE.TorusGeometry(1.8,.035,8,64),
+  line
+ );
+ circle.rotation.x=Math.PI/2;
+ circle.position.y=.025;
+ scene.add(circle);
 
- // Arena walls
- const wall=makeMat(0x26364a);
- cube("back wall",0,4,-15.2,16,8,.3,wall);
- cube("back wall",0,4,15.2,16,8,.3,wall);
- cube("side wall",-8.2,4,0,.3,8,30,wall);
- cube("side wall",8.2,4,0,.3,8,30,wall);
+ buildHoop(-13.5,-1);
+ buildHoop(13.5,1);
+
+ box(0,4,-15.2,16,8,.3,0x26364b);
+ box(0,4,15.2,16,8,.3,0x26364b);
+ box(-8.2,4,0,.3,8,30,0x26364b);
+ box(8.2,4,0,.3,8,30,0x26364b);
 }
-function buildHoop(x,z,direction){
- const metal=makeMat(0x343b46,.35);
- const orange=makeMat(0xff7024,.4);
- const glass=new THREE.MeshStandardMaterial({color:0xb8d9e8,transparent:true,opacity:.45});
- cube("pole",x,1.7,z-direction*.8,.15,3.4,.15,metal);
- cube("backboard",x,3.6,z-direction*.2,1.9,1.1,.12,glass);
- const rim=new THREE.Mesh(new THREE.TorusGeometry(.46,.035,12,48),orange);
+
+function buildHoop(z,dir){
+ box(0,1.7,z-dir*.8,.15,3.4,.15,0x454d5c);
+
+ let board=box(0,3.6,z-dir*.2,1.9,1.1,.12,0xb8d9e8);
+ board.material.transparent=true;
+ board.material.opacity=.55;
+
+ let rim=new THREE.Mesh(
+  new THREE.TorusGeometry(.46,.035,12,48),
+  material(0xff7024)
+ );
  rim.rotation.x=Math.PI/2;
- rim.position.set(x,3.05,z+direction*.5);scene.add(rim);
- const net=new THREE.Mesh(new THREE.CylinderGeometry(.34,.48,.55,24,1,true),new THREE.MeshBasicMaterial({color:0xffffff,wireframe:true}));
- net.position.set(x,2.77,z+direction*.5);scene.add(net);
+ rim.position.set(0,3.05,z+dir*.5);
+ scene.add(rim);
+
+ let net=new THREE.Mesh(
+  new THREE.CylinderGeometry(.34,.46,.55,20,1,true),
+  new THREE.MeshBasicMaterial({color:0xffffff,wireframe:true})
+ );
+ net.position.set(0,2.77,z+dir*.5);
+ scene.add(net);
 }
-function createBall(){
- const mat=new THREE.MeshStandardMaterial({color:0xe87524,roughness:.65});
- ball=new THREE.Mesh(new THREE.SphereGeometry(.24,24,18),mat);
- ball.position.set(0,1.5,-1);scene.add(ball);
- const seams=new THREE.Mesh(new THREE.SphereGeometry(.243,16,12),new THREE.MeshBasicMaterial({color:0x25180f,wireframe:true,transparent:true,opacity:.35}));
+
+function makeBall(){
+ ball=new THREE.Group();
+
+ const sphere=new THREE.Mesh(
+  new THREE.SphereGeometry(ballRadius,32,24),
+  material(0xe97824,.65)
+ );
+ ball.add(sphere);
+
+ const seams=new THREE.Mesh(
+  new THREE.SphereGeometry(ballRadius+.003,16,12),
+  new THREE.MeshBasicMaterial({
+   color:0x26170d,
+   wireframe:true,
+   transparent:true,
+   opacity:.3
+  })
+ );
  ball.add(seams);
+
+ ball.position.set(0,1.4,4);
+ scene.add(ball);
 }
-function createRemote(){
- remoteMesh=new THREE.Group();
- const body=new THREE.Mesh(new THREE.CapsuleGeometry(.28,.8,4,8),makeMat(0x36a8ed));
- body.position.y=1;remoteMesh.add(body);
- const head=new THREE.Mesh(new THREE.SphereGeometry(.2,16,12),makeMat(0xf1c8a4));
- head.position.y=1.8;remoteMesh.add(head);
- scene.add(remoteMesh);
-}
+
 function init(){
  if(started)return;
+
  started=true;
  scene=new THREE.Scene();
+
  camera=new THREE.PerspectiveCamera(80,innerWidth/innerHeight,.05,150);
  camera.position.set(0,1.7,7);
- clock=new THREE.Clock();
+
  renderer=new THREE.WebGLRenderer({antialias:true});
  renderer.setSize(innerWidth,innerHeight);
  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
  renderer.xr.enabled=true;
- renderer.shadowMap.enabled=true;
+ renderer.outputColorSpace=THREE.SRGBColorSpace;
+
  document.body.appendChild(renderer.domElement);
- buildCourt();createBall();createRemote();
- remoteMesh.visible=false;
+
+ clock=new THREE.Clock();
+
+ makeCourt();
+ makeBall();
+
+ remotePlayer=new THREE.Group();
+ const remoteBody=new THREE.Mesh(
+  new THREE.CapsuleGeometry(.3,.8,4,8),
+  material(0x3399ff)
+ );
+ remoteBody.position.y=1;
+ remotePlayer.add(remoteBody);
+ scene.add(remotePlayer);
+ remotePlayer.visible=false;
+
  addEventListener("resize",()=>{
   camera.aspect=innerWidth/innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
  });
+
  renderer.setAnimationLoop(animate);
 }
-function startGame(){
+
+function start(){
  init();
- playerName=$("nickname").value||"Player";
  $("menu").style.display="none";
- $("status").textContent="Playing solo";
+ $("status").textContent="Practice mode";
 }
-function hostGame(){
- startGame();
- isHost=true;
- peer=new Peer();
- peer.on("open",id=>{
-  $("room").textContent="ROOM CODE: "+id;
-  $("status").textContent="Waiting for another player...";
- });
- peer.on("connection",c=>{
-  if(conn){c.close();return;}
-  setupConnection(c);
- });
- peer.on("error",e=>$("status").textContent="Network error: "+e.type);
-}
-function joinGame(){
- const id=$("roomInput").value.trim();
- if(!id){alert("Enter a room code");return;}
- startGame();
- isHost=false;
- peer=new Peer();
- peer.on("open",()=>{
-  conn=peer.connect(id);
-  setupConnection(conn);
- });
- peer.on("error",e=>$("status").textContent="Could not connect: "+e.type);
-}
-function setupConnection(c){
- conn=c;
- c.on("open",()=>{
-  $("status").textContent="MULTIPLAYER CONNECTED";
-  remoteMesh.visible=true;
-  c.send({type:"hello",name:playerName});
- });
- c.on("data",data=>{
-  if(data.type==="pose"){
-   remote=data;
-   remoteMesh.visible=true;
-  }
-  if(data.type==="ball"){
-   if(!isHost){
-    ball.position.set(data.x,data.y,data.z);
-    ballVelocity.set(data.vx,data.vy,data.vz);
-   }
-  }
-  if(data.type==="score"){
-   score=data.score;
-   updateScore();
-  }
- });
- c.on("close",()=>{
-  $("status").textContent="Opponent disconnected";
-  remoteMesh.visible=false;
- });
-}
+
 function updateScore(){
  $("score").textContent="HOME "+score[0]+" — "+score[1]+" AWAY";
 }
-function send(data){
- if(conn&&conn.open)conn.send(data);
+
+function direction(){
+ const d=new THREE.Vector3();
+ camera.getWorldDirection(d);
+ return d.normalize();
 }
+
+function grabBall(){
+ if(!started)return;
+
+ const distance=camera.position.distanceTo(ball.position);
+
+ if(distance>3.0&&!ballHeld){
+  $("status").textContent="Move closer to the ball";
+  return;
+ }
+
+ ballHeld=!ballHeld;
+ dribbling=false;
+
+ if(ballHeld){
+  ballVelocity.set(0,0,0);
+  $("status").textContent="Ball grabbed";
+ }else{
+  ballVelocity.copy(direction().multiplyScalar(2));
+  $("status").textContent="Ball released";
+ }
+}
+
+function toggleDribble(){
+ if(!started)return;
+
+ if(!ballHeld){
+  const distance=camera.position.distanceTo(ball.position);
+  if(distance>3){
+   $("status").textContent="Get closer to the ball first";
+   return;
+  }
+  ballHeld=true;
+ }
+
+ dribbling=!dribbling;
+
+ $("status").textContent=dribbling?
+  "DRIBBLING":
+  "Dribble stopped";
+}
+
+function shootBall(power=10){
+ if(!started)return;
+
+ if(!ballHeld){
+  const distance=camera.position.distanceTo(ball.position);
+  if(distance>3){
+   $("status").textContent="Grab the ball first";
+   return;
+  }
+ }
+
+ ballHeld=false;
+ dribbling=false;
+
+ const dir=direction();
+
+ ball.position.copy(camera.position);
+ ball.position.addScaledVector(dir,.85);
+ ball.position.y-=.15;
+
+ ballVelocity.copy(dir.multiplyScalar(power));
+ ballVelocity.y+=2.3;
+
+ lastShot=Date.now();
+ $("status").textContent="SHOT!";
+}
+
+function passBall(){
+ if(!started)return;
+
+ if(!ballHeld){
+  $("status").textContent="Grab the ball first";
+  return;
+ }
+
+ ballHeld=false;
+ dribbling=false;
+
+ const dir=direction();
+ ball.position.copy(camera.position);
+ ball.position.addScaledVector(dir,.8);
+ ballVelocity.copy(dir.multiplyScalar(6));
+ ballVelocity.y+=1.2;
+
+ $("status").textContent="PASS!";
+}
+
 function animate(){
+ if(!started)return;
+
  const dt=Math.min(clock.getDelta(),.04);
- if(!vrMode)desktopMove(dt);
- physics(dt);
- if(conn&&conn.open&&Date.now()-lastSend>40){
-  lastSend=Date.now();
-  send({type:"pose",x:camera.position.x,y:camera.position.y,z:camera.position.z,yaw,pitch,name:playerName});
-  if(isHost)send({type:"ball",x:ball.position.x,y:ball.position.y,z:ball.position.z,vx:ballVelocity.x,vy:ballVelocity.y,vz:ballVelocity.z});
+
+ if(!vrMode)movePlayer(dt);
+
+ updateBall(dt);
+
+ if(remoteData&&remotePlayer){
+  remotePlayer.position.set(remoteData.x,0,remoteData.z);
+  remotePlayer.rotation.y=remoteData.yaw;
  }
- if(remote&&remoteMesh){
-  remoteMesh.position.set(remote.x,0,remote.z);
-  remoteMesh.rotation.y=remote.yaw;
+
+ if(connection&&connection.open&&Date.now()-lastTime>50){
+  lastTime=Date.now();
+
+  connection.send({
+   type:"player",
+   x:camera.position.x,
+   y:camera.position.y,
+   z:camera.position.z,
+   yaw:yaw
+  });
+
+  if(isHost){
+   connection.send({
+    type:"ball",
+    x:ball.position.x,
+    y:ball.position.y,
+    z:ball.position.z,
+    vx:ballVelocity.x,
+    vy:ballVelocity.y,
+    vz:ballVelocity.z,
+    held:ballHeld
+   });
+  }
  }
+
  renderer.render(scene,camera);
 }
-function desktopMove(dt){
- let speed=keys.Shift?8:4.5;
+
+function movePlayer(dt){
  let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
  let right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
- if(keys.w)camera.position.addScaledVector(forward,speed*dt);
- if(keys.s)camera.position.addScaledVector(forward,-speed*dt);
- if(keys.a)camera.position.addScaledVector(right,-speed*dt);
- if(keys.d)camera.position.addScaledVector(right,speed*dt);
- camera.position.x=THREE.MathUtils.clamp(camera.position.x,-7.4,7.4);
- camera.position.z=THREE.MathUtils.clamp(camera.position.z,-14,14);
- camera.position.y=1.7+(keys.Space?.25:0);
+
+ const speed=keys.shift?8:playerSpeed;
+
+ if(keys.w||movement.forward)camera.position.addScaledVector(forward,speed*dt);
+ if(keys.s||movement.back)camera.position.addScaledVector(forward,-speed*dt);
+ if(keys.a||movement.left)camera.position.addScaledVector(right,-speed*dt);
+ if(keys.d||movement.right)camera.position.addScaledVector(right,speed*dt);
+
+ if(keys[" "]&&camera.position.y<=groundHeight+.01){
+  jumpVelocity=4.5;
+ }
+
+ jumpVelocity-=12*dt;
+ camera.position.y+=jumpVelocity*dt;
+
+ if(camera.position.y<groundHeight){
+  camera.position.y=groundHeight;
+  jumpVelocity=0;
+ }
+
+ camera.position.x=THREE.MathUtils.clamp(camera.position.x,-7.5,7.5);
+ camera.position.z=THREE.MathUtils.clamp(camera.position.z,-14.3,14.3);
+
  camera.rotation.order="YXZ";
  camera.rotation.set(pitch,yaw,0);
 }
-function physics(dt){
- if(ballHeld)return;
- if(isHost||!conn){
-  ballVelocity.y-=9.8*dt;
-  ball.position.addScaledVector(ballVelocity,dt);
-  if(ball.position.y<.24){
-   ball.position.y=.24;
-   ballVelocity.y=Math.abs(ballVelocity.y)*.68;
-   ballVelocity.x*=.91;ballVelocity.z*=.91;
-   if(ballVelocity.y<.5)ballVelocity.y=0;
+
+function updateBall(dt){
+ if(ballHeld){
+  const dir=direction();
+
+  if(dribbling){
+   const bounce=Math.abs(Math.sin(Date.now()*.009));
+   ball.position.set(
+    camera.position.x+dir.x*.65,
+    .35+bounce*.75,
+    camera.position.z+dir.z*.65
+   );
+  }else{
+   ball.position.copy(camera.position);
+   ball.position.addScaledVector(dir,.75);
+   ball.position.y-=.22;
   }
-  // Simple court boundaries
-  if(Math.abs(ball.position.x)>7.7)ballVelocity.x*=-.7;
-  if(Math.abs(ball.position.z)>14.7)ballVelocity.z*=-.7;
-  ball.rotation.x+=ballVelocity.z*dt*2;
-  ball.rotation.z-=ballVelocity.x*dt*2;
-  checkScore();
+
+  ball.rotation.x+=dt*3;
+  return;
  }
+
+ if(!vrMode&&!isHost&&connection&&connection.open)return;
+
+ ballVelocity.y-=9.8*dt;
+ ball.position.addScaledVector(ballVelocity,dt);
+
+ if(ball.position.y<ballRadius){
+  ball.position.y=ballRadius;
+  ballVelocity.y=Math.abs(ballVelocity.y)*.72;
+  ballVelocity.x*=.94;
+  ballVelocity.z*=.94;
+
+  if(ballVelocity.y<.4)ballVelocity.y=0;
+ }
+
+ if(Math.abs(ball.position.x)>7.7)ballVelocity.x*=-.7;
+ if(Math.abs(ball.position.z)>14.7)ballVelocity.z*=-.7;
+
+ ball.rotation.x+=ballVelocity.z*dt*2;
+ ball.rotation.z-=ballVelocity.x*dt*2;
+
+ checkBasket();
 }
-let lastScored=0;
-function checkScore(){
- if(Date.now()-lastScored<1500)return;
- // Ball passes through either hoop area, moving downward.
- const near=Math.abs(ball.position.x)<.42;
- const hoopA=Math.abs(ball.position.z-13.8)<.25;
- const hoopB=Math.abs(ball.position.z+13.8)<.25;
- if(near&&ball.position.y<3.1&&ball.position.y>2.4&&(hoopA||hoopB)){
-  lastScored=Date.now();
+
+function checkBasket(){
+ if(Date.now()-lastScore<1300)return;
+
+ const nearX=Math.abs(ball.position.x)<.48;
+ const nearY=ball.position.y<3.2&&ball.position.y>2.3;
+
+ const nearHoop=
+  Math.abs(ball.position.z-14)<.25||
+  Math.abs(ball.position.z+14)<.25;
+
+ if(nearX&&nearY&&nearHoop){
+  lastScore=Date.now();
   score[0]++;
   updateScore();
-  if(isHost)send({type:"score",score});
-  ball.position.set(0,1.5,0);
+
+  ball.position.set(0,1.4,4);
   ballVelocity.set(0,0,0);
+  ballHeld=false;
+  dribbling=false;
+
+  if(connection&&connection.open&&isHost)
+   connection.send({type:"score",score:score});
+
+  $("status").textContent="BUCKET!";
  }
 }
-function shoot(){
- if(!started||vrMode)return;
- const direction=new THREE.Vector3();
- camera.getWorldDirection(direction);
- ball.position.copy(camera.position).addScaledVector(direction,.8);
- ballVelocity.copy(direction.multiplyScalar(10));
- ballVelocity.y+=2;
- ballHeld=false;
-}
-document.addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true;if(e.code==="Space")keys.Space=true;});
-document.addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false;if(e.code==="Space")keys.Space=false;});
+
+// Buttons
+$("play").addEventListener("click",start);
+$("grab").addEventListener("click",grabBall);
+$("dribble").addEventListener("click",toggleDribble);
+$("shoot").addEventListener("click",()=>shootBall(10));
+$("pass").addEventListener("click",passBall);
+
+$("forward").addEventListener("pointerdown",()=>movement.forward=true);
+$("forward").addEventListener("pointerup",()=>movement.forward=false);
+$("back").addEventListener("pointerdown",()=>movement.back=true);
+$("back").addEventListener("pointerup",()=>movement.back=false);
+$("left").addEventListener("pointerdown",()=>movement.left=true);
+$("left").addEventListener("pointerup",()=>movement.left=false);
+$("right").addEventListener("pointerdown",()=>movement.right=true);
+$("right").addEventListener("pointerup",()=>movement.right=false);
+$("jump").addEventListener("click",()=>{if(started)jumpVelocity=4.5});
+$("stop").addEventListener("click",()=>movement={forward:false,back:false,left:false,right:false});
+
+// Keyboard
+document.addEventListener("keydown",e=>{
+ keys[e.key.toLowerCase()]=true;
+
+ if(e.repeat)return;
+
+ if(e.key.toLowerCase()==="f")grabBall();
+ if(e.key.toLowerCase()==="e")toggleDribble();
+ if(e.key.toLowerCase()==="q")passBall();
+});
+
+document.addEventListener("keyup",e=>{
+ keys[e.key.toLowerCase()]=false;
+});
+
 document.addEventListener("mousemove",e=>{
  if(document.pointerLockElement===document.body&&!vrMode){
   yaw-=e.movementX*.002;
@@ -298,27 +540,152 @@ document.addEventListener("mousemove",e=>{
   pitch=THREE.MathUtils.clamp(pitch,-1.4,1.4);
  }
 });
-document.addEventListener("click",e=>{
- if(!started||e.target.tagName==="BUTTON"||e.target.tagName==="INPUT")return;
- if(!vrMode){
-  if(document.pointerLockElement!==document.body)document.body.requestPointerLock();
-  else shoot();
- }
-});
+
+rendererClickSetup();
+
+function rendererClickSetup(){
+ document.addEventListener("click",e=>{
+  if(!started||vrMode)return;
+  if(e.target.tagName==="BUTTON"||e.target.tagName==="INPUT")return;
+
+  if(document.pointerLockElement!==document.body){
+   document.body.requestPointerLock?.();
+  }else{
+   shootBall(10);
+  }
+ });
+}
+
+// VR
 async function enterVR(){
  init();
- playerName=$("nickname").value||"Player";
  $("menu").style.display="none";
  vrMode=true;
- if(!navigator.xr){alert("WebXR is not available in this browser.");return;}
+
+ if(!navigator.xr){
+  alert("Open this page in Meta Quest Browser using HTTPS.");
+  return;
+ }
+
  try{
   const supported=await navigator.xr.isSessionSupported("immersive-vr");
-  if(!supported){alert("Immersive VR is not supported. Open this page in Meta Quest Browser over HTTPS.");return;}
-  const session=await navigator.xr.requestSession("immersive-vr",{optionalFeatures:["local-floor","bounded-floor"]});
+
+  if(!supported){
+   alert("VR is not supported by this browser.");
+   return;
+  }
+
+  const session=await navigator.xr.requestSession("immersive-vr",{
+   optionalFeatures:["local-floor","bounded-floor"]
+  });
+
   renderer.xr.setSession(session);
-  session.addEventListener("end",()=>{vrMode=false;});
- }catch(e){alert("VR could not start: "+e.message);}
+
+  const left=renderer.xr.getController(0);
+  const right=renderer.xr.getController(1);
+
+  scene.add(left);
+  scene.add(right);
+
+  controllers=[left,right];
+
+  right.addEventListener("selectstart",()=>shootBall(9));
+  right.addEventListener("squeezestart",grabBall);
+  right.addEventListener("squeezeend",()=>{
+   if(ballHeld){
+    ballHeld=false;
+    dribbling=false;
+    ballVelocity.copy(direction().multiplyScalar(6));
+    ballVelocity.y+=2;
+   }
+  });
+
+  session.addEventListener("end",()=>{
+   vrMode=false;
+   $("menu").style.display="flex";
+  });
+
+ }catch(error){
+  alert("Could not enter VR: "+error.message);
+ }
 }
+
+$("vr").addEventListener("click",enterVR);
+
+// Multiplayer using PeerJS
+function setupConnection(c){
+ connection=c;
+
+ c.on("open",()=>{
+  $("status").textContent="MULTIPLAYER CONNECTED";
+  $("menuStatus").textContent="Connected!";
+ });
+
+ c.on("data",data=>{
+  if(data.type==="player"){
+   remoteData=data;
+   remotePlayer.visible=true;
+  }
+
+  if(data.type==="ball"&&!isHost){
+   ball.position.set(data.x,data.y,data.z);
+   ballVelocity.set(data.vx,data.vy,data.vz);
+   ballHeld=data.held;
+  }
+
+  if(data.type==="score"){
+   score=data.score;
+   updateScore();
+  }
+ });
+
+ c.on("close",()=>{
+  $("status").textContent="Opponent disconnected";
+  remotePlayer.visible=false;
+ });
+}
+
+$("host").addEventListener("click",()=>{
+ start();
+ isHost=true;
+
+ peer=new Peer();
+
+ peer.on("open",id=>{
+  $("menuStatus").textContent="ROOM CODE: "+id;
+  $("status").textContent="Waiting for opponent";
+ });
+
+ peer.on("connection",c=>{
+  if(connection){c.close();return;}
+  setupConnection(c);
+ });
+
+ peer.on("error",e=>{
+  $("menuStatus").textContent="Connection error: "+e.type;
+ });
+});
+
+$("join").addEventListener("click",()=>{
+ const id=$("roomcode").value.trim();
+
+ if(!id){
+  $("menuStatus").textContent="Enter a room code";
+  return;
+ }
+
+ start();
+ isHost=false;
+ peer=new Peer();
+
+ peer.on("open",()=>{
+  setupConnection(peer.connect(id));
+ });
+
+ peer.on("error",e=>{
+  $("menuStatus").textContent="Connection error: "+e.type;
+ });
+});
 </script>
 </body>
 </html>
