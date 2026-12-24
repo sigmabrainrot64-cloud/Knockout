@@ -233,14 +233,16 @@ function tag(text){
 // Lobby mirror. Your own bot is shown only in the reflection.
 const mirror=new Reflector(new THREE.PlaneGeometry(3,2),{textureWidth:512,textureHeight:342,color:0xcccccc});
 mirror.position.set(0,1.2,12.38);mirror.rotation.y=Math.PI;scene.add(mirror);
-let self=null;
+let self=null,selfSeen=0;const selfRoot=new THREE.Group();selfRoot.visible=false;scene.add(selfRoot);
 const reflect=mirror.onBeforeRender;
 mirror.onBeforeRender=(...args)=>{
   if(camera.getWorldPosition(new V()).z<7.5)return; // only reflect while you are in the lobby
-  self??=makeBot(myName);
+  if(!self){self=makeBot(myName);selfRoot.add(...self)}
   const p=myPose(),head=new V().fromArray(p[0][0]),q=new THREE.Quaternion().fromArray(p[0][1]);
   [-.28,.28].forEach((x,i)=>{if(!p[i+1])p[i+1]=[new V(x,-.55,0).applyQuaternion(q).add(head).toArray(),p[0][1]]});
-  setBot(self,p);animate(self,.014,true);reflect(...args);self.forEach(o=>o.visible=false);
+  const now=performance.now(),dt=Math.min(.05,(now-selfSeen)/1000);selfSeen=now;
+  setBot(self,p,ko.has(myId));animate(self,dt);
+  selfRoot.visible=true;reflect(...args);selfRoot.visible=false;
 };
 // Fighting. The host decides every hit; each player applies their own shove.
 let ko=new Set(),myId='host',push=new V();const koUntil=new Map(),lastHands=new Map(),stars=new Map();
@@ -298,14 +300,19 @@ function makeBot(id){
   const head=new THREE.Group(),body=new THREE.Group(),mitts=[new THREE.Group(),new THREE.Group()];
   part(head,new THREE.SphereGeometry(.17,20,14),paint).scale.y=.8;
   part(head,new THREE.BoxGeometry(.24,.08,.04),dark,0,.01,-.15);
-  part(head,new THREE.BoxGeometry(.15,.02,.01),glow,0,.01,-.175);
+  for(const x of[-.06,.06])part(head,new THREE.SphereGeometry(.024,12,8),glow,x,.015,-.172).scale.z=.4;
+  for(const x of[-.17,.17])part(head,new THREE.CylinderGeometry(.045,.045,.04,16),dark,x,0,0).rotation.z=Math.PI/2;
   part(head,new THREE.CylinderGeometry(.008,.008,.12),dark,0,.18,0);
   part(head,new THREE.SphereGeometry(.03),glow,0,.25,0);
   for(const m of mitts){part(m,new THREE.SphereGeometry(.065,14,10),paint);part(m,new THREE.TorusGeometry(.04,.012,8,16),dark,0,0,.06)}
   part(body,new THREE.CylinderGeometry(.13,.21,.45,18),paint,0,-.47,0);
   part(body,new THREE.BoxGeometry(.22,.26,.1),dark,0,-.42,.19);
+  part(body,new THREE.SphereGeometry(.035,12,8),glow,0,-.38,-.165);
+  part(body,new THREE.TorusGeometry(.19,.028,8,24),dark,0,-.69,0).rotation.x=Math.PI/2;
+  for(const x of[-.17,.17])part(body,new THREE.SphereGeometry(.07,14,10),dark,x,-.3,0);
   body.userData.legs=[-.11,.11].map(x=>{const leg=new THREE.Group();leg.position.set(x,-.7,0);body.add(leg);part(leg,new THREE.CylinderGeometry(.045,.045,.4),dark,0,-.2,0);part(leg,new THREE.BoxGeometry(.13,.08,.2),paint,0,-.42,-.03);return leg});
-  const all=[head,...mitts,body];all.forEach(o=>scene.add(o));return all;
+  const arms=[0,1].map(()=>new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,1,10),paint));
+  const all=[head,...mitts,body,...arms];all.forEach(o=>scene.add(o));return all;
 }
 function setBot(a,p,down){
   const u=a[3].userData;u.down=down;
@@ -328,6 +335,10 @@ function animate(a,dt,snap){
   u.legs.forEach((leg,i)=>leg.rotation.x=u.down?0:Math.sin(u.phase+i*Math.PI)*Math.min(.8,u.speed*.6));
   a[3].position.copy(a[0].position);a[3].rotation.y=new THREE.Euler().setFromQuaternion(a[0].quaternion,'YXZ').y;
   a[3].rotation.x=u.down?Math.PI/2:0;a[3].scale.y=1+Math.sin(performance.now()*.0025)*.015;
+  a[3].updateMatrixWorld();
+  for(let i=0;i<2;i++){const arm=a[4+i],hand=a[1+i];arm.visible=hand.visible;if(!arm.visible)continue;
+    const from=a[3].localToWorld(new V(i?.17:-.17,-.3,0)),d=hand.position.clone().sub(from),len=d.length();
+    arm.position.copy(from).addScaledVector(d,.5);arm.scale.y=len;arm.quaternion.setFromUnitVectors(new V(0,1,0),d.normalize())}
 }
 function avatar(id){let a=avatars.get(id);if(!a){a=makeBot(id);avatars.set(id,a)}return a}
 function drop(id){const n=names3d.get(id);if(n){scene.remove(n);names3d.delete(id)}(avatars.get(id)||[]).forEach(m=>scene.remove(m));avatars.delete(id)}
@@ -383,11 +394,10 @@ function receive(id,m){
 }
 // One shared lobby: the first player in hosts it, everyone else joins them.
 let attempt=0,slot=0,fails=0;
-const room=()=>'knockabout-v2-lobby-7q2m9x-'+slot;
-const count=()=>say('Room '+(slot+1)+': '+(guests.size+1)+' players.');
+const room=()=>'knockabout-v3-lobby-7q2m9x';
+const count=()=>say('Lobby: '+(guests.size+1)+' players.');
 function retry(n,why){
   if(n!==attempt)return;attempt++;
-  if(++fails>=2){slot=(slot+1)%3;fails=0} // a stuck or sleeping host: try the next room
   if(peer)peer.destroy();peer=null;client=null;hosting=false;
   ko.clear();koUntil.clear();myId='host';
   for(const id of[...avatars.keys()])drop(id);guests.clear();targets.clear();
@@ -395,6 +405,8 @@ function retry(n,why){
 }
 function lobby(){
   const n=++attempt;peer=new Peer(room());
+  const mine=peer; // if the matchmaking server drops us, register again so others can still find the room
+  mine.on('disconnected',()=>{setTimeout(()=>{if(hosting&&!mine.destroyed)mine.reconnect()},2000)});
   peer.on('open',()=>{
     for(const o of items){o.body.position.copy(o.mesh.position);o.body.quaternion.copy(o.mesh.quaternion);o.body.velocity.set(0,0,0);o.body.wakeUp()}
     nextId=Math.max(nextId,...items.map(o=>o.id+1));hosting=true;fails=0;count();
@@ -408,12 +420,12 @@ function lobby(){
 }
 function join(n){
   peer.destroy();const me=peer=new Peer();
-  const timer=setTimeout(()=>{if(!client)retry(n,'host not answering')},8000);
+  const timer=setTimeout(()=>{if(!client)retry(n,'host not answering')},15000);
   me.on('error',e=>{clearTimeout(timer);retry(n,e.type)});
   me.on('open',()=>{
     const c=me.connect(room());
-    c.on('open',()=>{clearTimeout(timer);while(items.length)remove(items[0]);targets.clear();hands.forEach(h=>h.o=null);client=c;fails=0;say('Joined room '+(slot+1)+'.')});
-    c.on('data',m=>{if(m.t==='shove')push.fromArray(m.d);if(m.t==='snap'){snapshot(m);say('Room '+(slot+1)+': '+Object.keys(m.players).length+' players.')}});
+    c.on('open',()=>{clearTimeout(timer);while(items.length)remove(items[0]);targets.clear();hands.forEach(h=>h.o=null);client=c;fails=0;say('Joined the lobby.')});
+    c.on('data',m=>{if(m.t==='shove')push.fromArray(m.d);if(m.t==='snap'){snapshot(m);say('Lobby: '+Object.keys(m.players).length+' players.')}});
     c.on('close',()=>retry(n));
   });
 }
